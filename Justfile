@@ -16,6 +16,10 @@ check-session:
 test:
     python3 -m unittest discover -s tests/unit -p 'test_*.py' -v
 
+# Flutter Linux build for NeoStation RPM (needs flutter)
+build-neostation:
+    packages/neostation/build.sh
+
 # Build bootc container (needs podman + aarch64 or qemu)
 build-image:
     podman build -t localhost/neoos:dev -f Containerfile .

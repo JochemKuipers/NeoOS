@@ -15,6 +15,8 @@ jobs:
           bash -n system_files/usr/bin/neoos-session-select
           bash -n system_files/usr/bin/neoos-run-windows
           bash -n system_files/usr/bin/neoos-import-windows
+          bash -n system_files/usr/bin/neoos-nested-launch
+          bash -n system_files/usr/libexec/neoos/neoos-firstboot
           python3 -m unittest discover -s tests/unit -p 'test_*.py' -v
       - uses: actions/setup-dotnet@v6
         with:

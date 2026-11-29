@@ -5,6 +5,8 @@ set -euo pipefail
 
 CONF_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/neoos"
 DEFAULT_FILE="$CONF_DIR/default-session"
+PENDING_FILE="$CONF_DIR/pending-session"
+RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp}/neoos"
 SYSTEM_DEFAULT="/etc/neoos/default-session"
 
 usage() {
@@ -14,9 +16,9 @@ usage() {
 
 current_default() {
   if [[ -f "$DEFAULT_FILE" ]]; then
-    cat "$DEFAULT_FILE"
+    tr -d '[:space:]' <"$DEFAULT_FILE"
   elif [[ -f "$SYSTEM_DEFAULT" ]]; then
-    cat "$SYSTEM_DEFAULT"
+    tr -d '[:space:]' <"$SYSTEM_DEFAULT"
   else
     echo gamemode
   fi
@@ -25,33 +27,49 @@ current_default() {
 set_default() {
   local target=$1
   mkdir -p "$CONF_DIR"
-  echo "$target" >"$DEFAULT_FILE"
+  printf '%s\n' "$target" >"$DEFAULT_FILE"
   echo "Default session set to: $target"
 }
 
-switch_to() {
+# Request a session change. Display manager / user units pick this up on next
+# login, or we soft-restart the current graphical session when possible.
+request_switch() {
   local target=$1
-  # ponytail: session switch via loginctl/session files fleshed out in M1 with SDDM units
+  mkdir -p "$CONF_DIR" "$RUNTIME_DIR"
+  printf '%s\n' "$target" >"$PENDING_FILE"
+  printf '%s\n' "$target" >"$RUNTIME_DIR/pending-session"
+
   case "$target" in
     gamemode)
-      echo "Switching to NeoStation Game Mode (stub — needs gamescope session units)"
+      # Prefer dedicated gamescope session unit when installed.
+      if systemctl --user --quiet is-enabled neoos-gamemode.service 2>/dev/null \
+        || systemctl --user cat neoos-gamemode.service &>/dev/null; then
+        systemctl --user start neoos-gamemode.service && return 0
+      fi
       ;;
     desktop)
-      echo "Switching to Plasma Desktop (stub — needs desktop session units)"
-      ;;
-    *)
-      usage
+      if command -v startplasma-wayland >/dev/null 2>&1; then
+        # Leaving Game Mode: stop gamescope session if running, then ask for plasma.
+        systemctl --user stop neoos-gamemode.service 2>/dev/null || true
+      fi
       ;;
   esac
+
+  # Soft hint for SDDM/autologin wrappers that read pending-session.
+  echo "pending=$target"
+  echo "Wrote $PENDING_FILE — log out/in or reboot if the session did not switch."
 }
 
 cmd=${1:-status}
 case "$cmd" in
   gamemode|desktop)
-    switch_to "$cmd"
+    request_switch "$cmd"
     ;;
   status)
+    pending=""
+    [[ -f "$PENDING_FILE" ]] && pending=$(tr -d '[:space:]' <"$PENDING_FILE")
     echo "default=$(current_default)"
+    echo "pending=${pending:-none}"
     ;;
   set-default)
     [[ $# -eq 2 ]] || usage

@@ -11,5 +11,5 @@ alwaysApply: true
 - **Desktop** = Plasma is a real fallback with Return-to-NeoStation; default boot is Game Mode.
 - **Branding** = no Valve marks/assets as NeoOS identity; no ROCKNIX/Batocera branding or NC art.
 - **Remote** = SSH / KRDP / Tailscale off by default on public image recipes (`NEOOS_LAB=1` only for lab).
-- **Passwords** = no shared default; firstboot sets user password.
+- **Passwords** = no shared default; SteamOS-shaped OS OOBE in Game Mode sets password (see `docs/fork/NEOSTATION_FIRSTBOOT.md`).
 - **Primary HW** = Odin 2 first; design Thor dual-screen in, implement after Odin 2 MVP.

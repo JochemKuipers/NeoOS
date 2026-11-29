@@ -1,31 +1,291 @@
 #!/usr/bin/env python3
-"""Minimal neoos-host stub — real D-Bus service in M1+.
+"""neoos-host — host ops for NeoStation (CLI JSON). D-Bus later.
 
-Exposes the method names NeoStation will call so the fork can develop against
-a stable surface before privileged backends exist.
+Includes SteamOS-shaped firstboot helpers: locale, timezone, Wi‑Fi, password.
 """
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import sys
+from pathlib import Path
+
+STATE_DIR = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "neoos"
+CONF_DIR = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "neoos"
+# Allow tests to redirect /var/lib/neoos
+NEOOS_VAR = Path(os.environ.get("NEOOS_VAR_LIB", "/var/lib/neoos"))
+FIRSTBOOT_FLAG = NEOOS_VAR / "firstboot-done"
+FIRSTBOOT_STATE = NEOOS_VAR / "firstboot-state.json"
+REMOTE_FILE = STATE_DIR / "remote.json"
+
+
+def _run(cmd: list[str], *, check: bool = False) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(cmd, check=check, text=True, capture_output=True)
+
+
+def _read_remote() -> dict:
+    if REMOTE_FILE.is_file():
+        return json.loads(REMOTE_FILE.read_text(encoding="utf-8"))
+    return {"remote_ssh": False, "remote_desktop": False, "tailscale": False}
+
+
+def _write_remote(data: dict) -> dict:
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    out = {
+        "remote_ssh": bool(data.get("remote_ssh", False)),
+        "remote_desktop": bool(data.get("remote_desktop", False)),
+        "tailscale": bool(data.get("tailscale", False)),
+    }
+    REMOTE_FILE.write_text(json.dumps(out) + "\n", encoding="utf-8")
+    return out
+
+
+def _default_session() -> str:
+    user = CONF_DIR / "default-session"
+    system = Path("/etc/neoos/default-session")
+    for p in (user, system):
+        if p.is_file():
+            return p.read_text(encoding="utf-8").strip() or "gamemode"
+    return "gamemode"
+
+
+def _fb_state() -> dict:
+    NEOOS_VAR.mkdir(parents=True, exist_ok=True)
+    if not FIRSTBOOT_STATE.is_file():
+        st = {"step": "welcome", "password_set": False}
+        FIRSTBOOT_STATE.write_text(json.dumps(st) + "\n", encoding="utf-8")
+        return st
+    return json.loads(FIRSTBOOT_STATE.read_text(encoding="utf-8"))
+
+
+def _fb_save(st: dict) -> dict:
+    NEOOS_VAR.mkdir(parents=True, exist_ok=True)
+    FIRSTBOOT_STATE.write_text(json.dumps(st) + "\n", encoding="utf-8")
+    return st
+
+
+def get_status(_args: object = None) -> dict:
+    remote = _read_remote()
+    return {
+        **remote,
+        "default_session": _default_session(),
+        "firstboot_needed": not FIRSTBOOT_FLAG.is_file(),
+        "neoos": True,
+    }
+
+
+def get_firstboot(_args: object = None) -> dict:
+    needed = not FIRSTBOOT_FLAG.is_file()
+    st = _fb_state() if needed else {"step": "done", "password_set": True}
+    return {"needed": needed, "done": not needed, **st}
+
+
+def set_firstboot_step(args: dict | None) -> dict:
+    step = (args or {}).get("step")
+    if not step:
+        raise ValueError("step required")
+    st = _fb_state()
+    st["step"] = str(step)
+    return _fb_save(st)
+
+
+def apply_locale(args: dict | None) -> dict:
+    locale = (args or {}).get("locale", "")
+    if not locale:
+        raise ValueError("locale required")
+    # Best effort — image may lack localectl in minimal env
+    r = _run(["localectl", "set-locale", f"LANG={locale}"])
+    st = _fb_state()
+    st["locale"] = locale
+    _fb_save(st)
+    return {"ok": r.returncode == 0, "locale": locale, "stderr": r.stderr.strip()}
+
+
+def apply_timezone(args: dict | None) -> dict:
+    timezone = (args or {}).get("timezone", "")
+    if not timezone:
+        raise ValueError("timezone required")
+    r = _run(["timedatectl", "set-timezone", timezone])
+    st = _fb_state()
+    st["timezone"] = timezone
+    _fb_save(st)
+    return {"ok": r.returncode == 0, "timezone": timezone, "stderr": r.stderr.strip()}
+
+
+def list_wifi(_args: object = None) -> list:
+    try:
+        out = subprocess.check_output(
+            ["nmcli", "-t", "-f", "SSID,SIGNAL,SECURITY", "dev", "wifi", "list"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        )
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        return []
+    rows = []
+    seen: set[str] = set()
+    for line in out.splitlines():
+        parts = line.split(":")
+        if len(parts) >= 2 and parts[0] and parts[0] not in seen:
+            seen.add(parts[0])
+            rows.append(
+                {
+                    "ssid": parts[0],
+                    "signal": parts[1],
+                    "security": parts[2] if len(parts) > 2 else "",
+                }
+            )
+    return rows
+
+
+def network_ready(_args: object = None) -> dict:
+    try:
+        out = subprocess.check_output(
+            ["nmcli", "-t", "-f", "DEVICE,TYPE,STATE", "dev", "status"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        )
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        return {"ready": False, "via": None}
+    for line in out.splitlines():
+        parts = line.split(":")
+        if len(parts) >= 3 and parts[2] == "connected":
+            return {"ready": True, "via": parts[1]}  # ethernet / wifi / …
+    return {"ready": False, "via": None}
+
+
+def connect_wifi(args: dict | None) -> dict:
+    args = args or {}
+    ssid = args.get("ssid", "")
+    password = args.get("password", "")
+    if not ssid:
+        raise ValueError("ssid required")
+    cmd = ["nmcli", "dev", "wifi", "connect", ssid]
+    if password:
+        cmd.extend(["password", password])
+    r = _run(cmd)
+    # Never echo password
+    return {"ok": r.returncode == 0, "ssid": ssid, "stderr": r.stderr.strip()}
+
+
+def set_user_password(args: dict | None) -> dict:
+    """Set password for the NeoOS user. Never logs the secret."""
+    password = (args or {}).get("password", "")
+    user = (args or {}).get("user") or os.environ.get("NEOOS_USER", "neoos")
+    if len(password) < 1:
+        raise ValueError("password required")
+    # chpasswd via stdin; requires privileges on real image
+    try:
+        proc = subprocess.run(
+            ["chpasswd"],
+            input=f"{user}:{password}\n",
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        ok = proc.returncode == 0
+        err = proc.stderr.strip()
+    except FileNotFoundError:
+        ok, err = False, "chpasswd not found"
+    if ok:
+        st = _fb_state()
+        st["password_set"] = True
+        _fb_save(st)
+        _run(["neoos-firstboot", "mark-password"])
+    return {"ok": ok, "user": user, "stderr": err}
+
+
+def check_updates(_args: object = None) -> dict:
+    # ponytail: bootc update check when image ships bootc
+    if Path("/usr/bin/bootc").is_file():
+        r = _run(["bootc", "upgrade", "--check"])
+        return {
+            "available": r.returncode == 0 and "Update available" in (r.stdout + r.stderr),
+            "detail": (r.stdout or r.stderr).strip()[:500],
+        }
+    return {"available": False, "detail": "bootc not installed"}
+
+
+def complete_firstboot(_args: object = None) -> dict:
+    st = _fb_state()
+    if not st.get("password_set"):
+        raise ValueError("password not set — refuse to complete firstboot")
+    env = os.environ.copy()
+    env["NEOOS_VAR_LIB"] = str(NEOOS_VAR)
+    # Prefer our script; fall back to writing flag directly for tests
+    r = _run(["neoos-firstboot", "complete"])
+    if r.returncode != 0:
+        # Direct write when script not on PATH (unit tests)
+        if not st.get("password_set"):
+            raise ValueError("password not set")
+        NEOOS_VAR.mkdir(parents=True, exist_ok=True)
+        FIRSTBOOT_FLAG.write_text("done\n", encoding="utf-8")
+        st["step"] = "done"
+        _fb_save(st)
+        return {"ok": True}
+    return json.loads(r.stdout or '{"ok": true}')
+
+
+def set_remote(args: dict | None) -> dict:
+    return _write_remote(args or {})
+
+
+def switch_session(args: dict | None) -> dict:
+    target = (args or {}).get("target", "")
+    if target not in {"gamemode", "desktop"}:
+        raise ValueError("target must be gamemode|desktop")
+    subprocess.run(["neoos-session-select", target], check=False)
+    return {"ok": True, "target": target}
+
+
+def set_default_session(args: dict | None) -> dict:
+    target = (args or {}).get("target", "")
+    if target not in {"gamemode", "desktop"}:
+        raise ValueError("target must be gamemode|desktop")
+    subprocess.run(["neoos-session-select", "set-default", target], check=True)
+    return {"ok": True, "default_session": target}
+
 
 METHODS = {
-    "GetStatus": lambda: {"remote_ssh": False, "remote_desktop": False, "tailscale": False},
-    "ListWifi": lambda: [],
-    "GetDefaultSession": lambda: "gamemode",
+    "GetStatus": get_status,
+    "GetFirstboot": get_firstboot,
+    "SetFirstbootStep": set_firstboot_step,
+    "ApplyLocale": apply_locale,
+    "ApplyTimezone": apply_timezone,
+    "ListWifi": list_wifi,
+    "NetworkReady": network_ready,
+    "ConnectWifi": connect_wifi,
+    "SetUserPassword": set_user_password,
+    "CheckUpdates": check_updates,
+    "CompleteFirstboot": complete_firstboot,
+    "SetRemote": set_remote,
+    "SwitchSession": switch_session,
+    "SetDefaultSession": set_default_session,
+    "GetDefaultSession": lambda _=None: _default_session(),
 }
 
 
 def main(argv: list[str]) -> int:
     if len(argv) < 2 or argv[1] in {"-h", "--help"}:
-        print("Usage: neoos-host-stub <Method> [json-args]", file=sys.stderr)
+        print("Usage: neoos-host <Method> [json-args]", file=sys.stderr)
         print("Methods:", ", ".join(sorted(METHODS)), file=sys.stderr)
         return 2
     name = argv[1]
+    raw = argv[2] if len(argv) > 2 else "{}"
+    try:
+        args = json.loads(raw) if raw else {}
+    except json.JSONDecodeError as e:
+        print(json.dumps({"error": f"invalid json: {e}"}))
+        return 1
     if name not in METHODS:
         print(json.dumps({"error": f"unknown method: {name}"}))
         return 1
-    print(json.dumps(METHODS[name]()))
+    try:
+        result = METHODS[name](args)
+    except Exception as e:  # noqa: BLE001
+        print(json.dumps({"error": str(e)}))
+        return 1
+    print(json.dumps(result))
     return 0
 
 

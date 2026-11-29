@@ -1,0 +1,14 @@
+[Unit]
+Description=NeoOS Game Mode (NeoStation in gamescope)
+PartOf=graphical-session.target
+After=graphical-session-pre.target
+
+[Service]
+Type=simple
+# gamescope-session-plus reads sessions.d/neoos.conf (CLIENTCMD=neostation --game-mode)
+ExecStart=/usr/bin/gamescope-session-plus neoos
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,17 @@
+#!/usr/bin/bash
+# Launch a child process nested under gamescope Game Mode and wait for exit.
+# Usage: neoos-nested-launch [--] <command> [args...]
+set -euo pipefail
+
+if [[ "${1:-}" == "--" ]]; then
+  shift
+fi
+
+if [[ $# -lt 1 ]]; then
+  echo "Usage: $0 [--] <command> [args...]" >&2
+  exit 2
+fi
+
+# ponytail: gamescope nested display env is set by the session; just exec+wait
+# so NeoStation can treat exit as "return to UI".
+exec "$@"

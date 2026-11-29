@@ -39,12 +39,25 @@ Uses `neoos-import-windows` / `neoos-run-windows`.
 Same design system. Overlay + shortcut always; Thor dock when bottom free.
 See ADR 0008.
 
-## Firstboot
+## Firstboot (OS OOBE)
 
-Language, timezone, Wi‑Fi, password (no default), storage hint. ADR 0010.
+SteamOS-shaped Game Mode wizard **before** the app library SetupWizard:
+welcome → language → timezone → Wi‑Fi → password → updates (optional) →
+Tailscale (skip default) → storage hint. See
+[`NEOSTATION_FIRSTBOOT.md`](NEOSTATION_FIRSTBOOT.md) and ADR 0010.
+
+## Host integration
+
+Call `neoos-host <Method> [json]` (later: D-Bus `org.neoos.Host`):
+
+- `GetStatus` / `SetRemote` — remote always defaults off
+- `SwitchSession` / `SetDefaultSession` — Game Mode ↔ Desktop
+- `GetFirstboot` — wizard gate; complete via `neoos-firstboot complete`
+
+Nested child processes: `neoos-nested-launch -- <cmd>…` (wait for exit → return to UI).
 
 ## Milestone mapping
 
-- M1: `--game-mode`, nested launch stubs, desktop switch
+- M1: `--game-mode`, nested launch helper, desktop switch pending file + user unit, `neoos-host` CLI contract, firstboot flag
 - M3: full shell / scrapers / Windows UI / emu bridges
 - M4–M5: Companion + Thor

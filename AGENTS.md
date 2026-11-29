@@ -24,7 +24,7 @@ Workspace root is this repo. NeoStation lives at `frontends/neostation/` (git su
 - No Valve trademarks / Steam Game Mode UI assets as NeoOS branding.
 - No ROCKNIX branding or CC BY-NC-SA artwork.
 - Remote (SSH, desktop remote, Tailscale) **off by default** on public images.
-- No shared default password; firstboot sets credentials.
+- No shared default password; **SteamOS-shaped OS OOBE** in NeoStation Game Mode (language → timezone → Wi‑Fi → password → optional updates/Tailscale → storage hint) before the app library wizard. See `docs/fork/NEOSTATION_FIRSTBOOT.md`.
 - Devices path: `devices/<company>/<device>/` (e.g. `devices/ayn/odin2`) with `device.json`; `image_slug` = `<manufacturer>-<device>` (e.g. `ayn-odin2`).
 
 ## Architecture pointers
