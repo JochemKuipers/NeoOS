@@ -246,6 +246,16 @@ def set_default_session(args: dict | None) -> dict:
     return {"ok": True, "default_session": target}
 
 
+def reboot(_args: object = None) -> dict:
+    r = _run(["systemctl", "reboot"])
+    return {"ok": r.returncode == 0, "stderr": r.stderr.strip()}
+
+
+def power_off(_args: object = None) -> dict:
+    r = _run(["systemctl", "poweroff"])
+    return {"ok": r.returncode == 0, "stderr": r.stderr.strip()}
+
+
 METHODS = {
     "GetStatus": get_status,
     "GetFirstboot": get_firstboot,
@@ -262,6 +272,8 @@ METHODS = {
     "SwitchSession": switch_session,
     "SetDefaultSession": set_default_session,
     "GetDefaultSession": lambda _=None: _default_session(),
+    "Reboot": reboot,
+    "PowerOff": power_off,
 }
 
 

@@ -16,6 +16,7 @@ Packaging: `packages/neostation` builds a native RPM. Session sets
 | Power menu | Sleep, reboot, shutdown, Switch to Desktop |
 | Return from Desktop | Launcher + shortcut → `neoos-session-select gamemode` |
 | Hide NeoOS panels | When not running on NeoOS, omit OS-only settings |
+| Shell settings | `NeoOsSystemSettingsContent` — see `NEOSTATION_SHELL_SETTINGS.md` |
 
 ## Shell settings (via `neoos-host`)
 
