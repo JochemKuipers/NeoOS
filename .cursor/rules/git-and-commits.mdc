@@ -1,0 +1,12 @@
+---
+description: Git commit and submodule hygiene for NeoOS
+alwaysApply: true
+---
+
+# Git
+
+- Commit **only when the user asks**.
+- Conventional commits: `feat`, `fix`, `chore`, `docs`, `refactor`, `test` (+ optional `#issue`).
+- Never commit: `lab/authorized_keys`, `.env`, private keys, raw `.img` / huge binaries.
+- Don’t `git push --force` to main; don’t amend pushed commits unless explicitly requested.
+- Submodule: commit/push fork changes in `frontends/neostation` when the user wants them published; then bump the submodule SHA in NeoOS.

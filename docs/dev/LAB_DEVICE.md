@@ -1,0 +1,41 @@
+# Lab device access (agent)
+
+Goal: leave an Odin 2 (later Thor) reachable so Cursor can SSH, collect logs,
+redeploy, and iterate without babysitting.
+
+## Preferred setup
+
+1. Install **lab** image flavor (`NEOOS_LAB=1`) or enable lab bits once.
+2. Put your SSH public key in `lab/authorized_keys` on the build machine
+   (gitignored — never commit private keys).
+3. Device on **LAN or Tailscale**.
+4. Run Cursor **locally** on a machine that can reach that network.
+5. Optional USB ethernet gadget fallback (e.g. `10.66.0.1`) if Wi‑Fi dies.
+
+```bash
+ssh neoos-lab@<tailscale-or-lan-ip>
+sudo neoos-hwcheck
+sudo neoos-smoke
+journalctl -b -u neoos-session* --no-pager | tail -200
+```
+
+## Public vs lab
+
+| | Lab | Public release |
+|---|---|---|
+| SSH | On, key-only | Off until user enables |
+| USB gadget | On for bring-up | Off by default |
+| Desktop remote | Optional | Off by default |
+| Default password | None | None — firstboot |
+
+## Human-only actions
+
+- OpenABL flash / ABL restore
+- Physical power if soft reboot fails
+- First cable plug / “device is on and charged”
+- Approving destructive userdata shrink (unless pre-authorized)
+
+## Cloud agents
+
+A cloud sandbox **without** a route into your Tailscale/LAN cannot reach the
+handheld. Use local Cursor or add a tunnel/runner on your network.

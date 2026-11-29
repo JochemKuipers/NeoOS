@@ -1,0 +1,13 @@
+---
+description: NeoOS Image Writer (Avalonia) conventions
+globs: tools/sd-writer/**/*
+alwaysApply: false
+---
+
+# Image Writer
+
+- UX mirrors ROCKNIX Image Burner: **Manufacturer → Device → Channel → removable drive → download + write**.
+- Catalog: `tools/sd-writer/catalog/devices.json`; artifact `NeoOS-<channel>-<image_slug>.img.xz`.
+- Removable disks only. Linux write path is MVP; don’t silently write non-removable devices.
+- Keep NuGet packages on latest stable; force patched `Tmds.DBus.Protocol` if Avalonia pulls a vulnerable transitive.
+- Build check: `dotnet build -c Release tools/sd-writer/NeoOS.ImageWriter.csproj`

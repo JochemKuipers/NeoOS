@@ -1,0 +1,30 @@
+#!/usr/bin/bash
+# Import a Windows EXE or run an installer into a prefix (M1 stub).
+# Usage: neoos-import-windows [--installer] <path>
+set -euo pipefail
+
+MODE=exe
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --installer)
+      MODE=installer
+      shift
+      ;;
+    -*)
+      echo "Unknown option: $1" >&2
+      exit 2
+      ;;
+    *)
+      break
+      ;;
+  esac
+done
+
+if [[ $# -ne 1 ]]; then
+  echo "Usage: $0 [--installer] <path>" >&2
+  exit 2
+fi
+
+PATH_IN=$1
+echo "neoos-import-windows: mode=$MODE path=$PATH_IN (stub — prefix create not wired yet)" >&2
+exit 1

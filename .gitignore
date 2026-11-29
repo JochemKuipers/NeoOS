@@ -1,0 +1,35 @@
+# Lab secrets — never commit private keys
+lab/authorized_keys
+lab/*.pem
+lab/id_*
+!lab/README.md
+
+# Build / OSTree / bootc
+/out/
+/build/
+*.img
+*.img.xz
+*.raw
+*.raw.xz
+*.qcow2
+*.iso
+.bootc/
+
+# Editors / OS
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
+
+# Python / Flutter local
+__pycache__/
+*.pyc
+.dart_tool/
+.packages
+pubspec.lock.bak
+
+# Secrets
+.env
+.env.*
+*.key

@@ -1,0 +1,12 @@
+---
+description: Prefer smallest working change; avoid speculative scaffolding
+alwaysApply: true
+---
+
+# Minimal changes
+
+- Ship the smallest diff that meets the request. No speculative abstractions “for later.”
+- Reuse existing helpers, ADRs, and package layout before adding new top-level dirs.
+- Mark deliberate shortcuts with a short `ponytail:` comment naming the ceiling and upgrade path.
+- Prefer updating an ADR or NOTICE over inventing a parallel docs path.
+- Don’t expand scope into M3–M5 features while finishing M1/M2 unless the user asks.

@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "updated": "2026-11-29",
+  "notes": "NEVRA/hash pins freeze after first Odin 2 smoke. Placeholders until then.",
+  "first_party": [
+    {"name": "neoos-neostation", "status": "planned", "milestone": "M1"},
+    {"name": "neoos-host", "status": "planned", "milestone": "M1"},
+    {"name": "neoos-session-select", "status": "stub", "milestone": "M1"},
+    {"name": "neoos-run-windows", "status": "planned", "milestone": "M1"},
+    {"name": "neoos-import-windows", "status": "planned", "milestone": "M1"},
+    {"name": "neoos-imager", "status": "planned", "milestone": "M2"},
+    {"name": "neoos-installer", "status": "planned", "milestone": "M3"},
+    {"name": "neoos-bootimg-update", "status": "planned", "milestone": "M2"}
+  ],
+  "runtime_pins": {
+    "fex": {"version": null, "source": "TBD — match Armada/Pocknix at bring-up"},
+    "proton_ge_aarch64": {"version": null, "tarball": "GE-Proton*-aarch64.tar.gz"},
+    "proton_cachyos": {"version": null, "note": "CachyOS Proton 11 lineage preferred by Armada"},
+    "mesa_turnip": {"nevr": null},
+    "linux_neoos": {"version": null, "provenance": "ROCKNIX-derived rebuild"}
+  },
+  "mvp": [
+    "gamescope",
+    "gamescope-session-plus",
+    "plasma-desktop",
+    "pipewire",
+    "inputplumber",
+    "NetworkManager",
+    "bluez",
+    "udisks2",
+    "retroarch",
+    "fex-emu"
+  ],
+  "optional_off_by_default": [
+    "openssh-server",
+    "krdp",
+    "krfb",
+    "tailscale"
+  ],
+  "never": [
+    "steam-game-mode-ui",
+    "rocknix-branding",
+    "illegal-bios-packs",
+    "neostation-appimage-session"
+  ]
+}

@@ -1,0 +1,12 @@
+---
+description: OpenABL brick risk, when to ask for a device, lab SSH rules
+alwaysApply: true
+---
+
+# Hardware and lab safety
+
+- **OpenABL / abl_a / abl_b** flash or restore is human-only. Never run destructive bootloader commands without explicit user confirmation in the current turn.
+- **Ask for the device** when work needs boot/display/pad/Wi‑Fi/suspend validation or real image flash (M2+). M0–M1 stay in-repo.
+- Lab SSH keys live in `lab/` (gitignored). Never commit private keys or bake lab SSH into **public** Containerfile paths.
+- Prefer Tailscale/LAN SSH + `neoos-hwcheck` / logs before asking the user to touch hardware.
+- Cloud agents without a route to the user’s LAN/Tailscale cannot reach the handheld — say so; don’t pretend.

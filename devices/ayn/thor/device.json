@@ -1,0 +1,10 @@
+{
+  "id": "thor",
+  "name": "Thor",
+  "manufacturer": "AYN",
+  "manufacturer_id": "ayn",
+  "soc": "sm8550",
+  "image_slug": "ayn-thor",
+  "openabl": true,
+  "notes": "Dual-screen; bring-up after Odin 2 MVP."
+}

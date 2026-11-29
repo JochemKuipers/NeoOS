@@ -1,0 +1,14 @@
+---
+description: NeoStation submodule / Game Mode fork conventions
+globs: frontends/neostation/**/*
+alwaysApply: false
+---
+
+# NeoStation fork
+
+- Submodule remote: `JochemKuipers/neostation-frontend`. Edit freely for handheld UX.
+- Game Mode entry: `--game-mode` and/or `NEOOS_GAME_MODE=1` (`lib/utils/game_mode.dart`).
+- NeoOS-only settings must hide when not running on NeoOS.
+- Privileged ops go through `neoos-host` — don’t embed root scripts in Flutter.
+- Prefer in-shell flows; Desktop remains the escape hatch.
+- Tests: prefer `test_pure/` for logic without a full Flutter device farm when possible.

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Return to NeoStation
+Comment=Leave Desktop and start NeoOS Game Mode
+Exec=/usr/bin/neoos-session-select gamemode
+Icon=applications-games
+Terminal=false
+Type=Application
+Categories=Game;System;

@@ -1,0 +1,46 @@
+# NOTICE — NeoOS
+
+This product includes software developed by many projects. This NOTICE
+summarizes redistribution obligations. Full license texts live with each
+upstream source or package.
+
+## NeoOS
+
+Copyright (C) 2026 NeoOS contributors
+Licensed under GPL-2.0-or-later.
+
+## NeoStation
+
+Copyright of NeoStation / NeoStation frontend contributors
+Licensed under GPL-3.0. Source is offered via the NeoOS git tree (submodule)
+and release artifacts.
+
+## ROCKNIX / JELOS lineage (BSP inspiration)
+
+ROCKNIX and related handheld OS projects contribute GPL-2.0-compatible
+kernel/device work that NeoOS may rebuild and pin. **Do not redistribute
+ROCKNIX branding or CC BY-NC-SA artwork.** Only GPL-compatible code and
+documented firmware blobs as allowed by their licenses.
+
+## Qualcomm firmware
+
+Proprietary firmware blobs required for SM8550 Wi‑Fi, Bluetooth, GPU, and
+modem subsystems may be redistributed only under the terms of their
+respective Qualcomm / Linux-firmware licenses. They are **not free software**.
+Listed in `docs/THIRD_PARTY.md` when pinned.
+
+## Valve / Steam
+
+Steam client and Valve trademarks are property of Valve Corporation.
+NeoOS does not ship Steam Game Mode UI assets or Valve trademarks as
+NeoOS branding. Steam may be packaged as a third-party store client only.
+
+## Metadata providers
+
+- ScreenScraper — user credentials; respect their ToS
+- TheGamesDB — project API key; attribute as required
+- SteamGridDB — API key; attribute “SteamGridDB”; local cache only
+
+## gamescope-session-plus
+
+MIT-licensed session tooling. Copyright of ChimeraOS / contributors.

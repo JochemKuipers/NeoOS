@@ -1,0 +1,15 @@
+---
+description: Always use the newest viable versions of tools and dependencies
+alwaysApply: true
+---
+
+# Keep dependencies current
+
+Whenever you add, create, or upgrade a dependency, toolchain, template, base image, or GitHub Action:
+
+1. **Prefer the latest stable release** available at the time of the change (NuGet, npm, crates, PyPI, container tags, actions).
+2. **Check before pinning** — do not copy stale versions from old templates or memory; look up current latest.
+3. **Bump transitive vulns** — if a scanner/warning names a vulnerable package, force a patched version or upgrade the parent that pulls it.
+4. **Stay on a supported TFM** — use the newest target framework the installed SDK supports (e.g. `net10.0` if SDK 10 is what we have; do not invent unsupported TFMs).
+5. **Major upgrades are OK** when they are the current line (e.g. Avalonia 12 over 11) unless they clearly break NeoOS goals; fix compile breaks in the same change.
+6. **Document rare pins** — if you must stay behind latest, leave a one-line comment with why and when to revisit.

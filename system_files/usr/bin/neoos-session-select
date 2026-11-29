@@ -1,0 +1,66 @@
+#!/usr/bin/bash
+# Switch between NeoStation Game Mode and Plasma Desktop.
+# Usage: neoos-session-select [gamemode|desktop|status|set-default gamemode|desktop]
+set -euo pipefail
+
+CONF_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/neoos"
+DEFAULT_FILE="$CONF_DIR/default-session"
+SYSTEM_DEFAULT="/etc/neoos/default-session"
+
+usage() {
+  echo "Usage: $0 [gamemode|desktop|status|set-default gamemode|desktop]" >&2
+  exit 2
+}
+
+current_default() {
+  if [[ -f "$DEFAULT_FILE" ]]; then
+    cat "$DEFAULT_FILE"
+  elif [[ -f "$SYSTEM_DEFAULT" ]]; then
+    cat "$SYSTEM_DEFAULT"
+  else
+    echo gamemode
+  fi
+}
+
+set_default() {
+  local target=$1
+  mkdir -p "$CONF_DIR"
+  echo "$target" >"$DEFAULT_FILE"
+  echo "Default session set to: $target"
+}
+
+switch_to() {
+  local target=$1
+  # ponytail: session switch via loginctl/session files fleshed out in M1 with SDDM units
+  case "$target" in
+    gamemode)
+      echo "Switching to NeoStation Game Mode (stub — needs gamescope session units)"
+      ;;
+    desktop)
+      echo "Switching to Plasma Desktop (stub — needs desktop session units)"
+      ;;
+    *)
+      usage
+      ;;
+  esac
+}
+
+cmd=${1:-status}
+case "$cmd" in
+  gamemode|desktop)
+    switch_to "$cmd"
+    ;;
+  status)
+    echo "default=$(current_default)"
+    ;;
+  set-default)
+    [[ $# -eq 2 ]] || usage
+    case "$2" in
+      gamemode|desktop) set_default "$2" ;;
+      *) usage ;;
+    esac
+    ;;
+  *)
+    usage
+    ;;
+esac

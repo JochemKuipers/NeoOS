@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=NeoOS Desktop
+Comment=KDE Plasma on NeoOS
+Exec=startplasma-wayland
+Type=Application
+DesktopNames=KDE

@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "release_base_url": "https://github.com/JochemKuipers/NeoOS/releases",
+  "channels": ["stable", "testing"],
+  "manufacturers": [
+    {
+      "id": "ayn",
+      "name": "AYN",
+      "devices": [
+        {
+          "id": "odin2",
+          "name": "Odin 2",
+          "image_slug": "ayn-odin2",
+          "soc": "sm8550",
+          "openabl": true
+        },
+        {
+          "id": "thor",
+          "name": "Thor",
+          "image_slug": "ayn-thor",
+          "soc": "sm8550",
+          "openabl": true
+        }
+      ]
+    }
+  ]
+}

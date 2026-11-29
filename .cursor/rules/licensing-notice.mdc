@@ -1,0 +1,12 @@
+---
+description: Licensing, NOTICE, and third-party redistribution duties
+alwaysApply: true
+---
+
+# Licensing
+
+- NeoOS tree: **GPL-2.0-or-later** (`LICENSE.md`).
+- NeoStation submodule: **GPL-3.0** — keep source offer / submodule pin honest.
+- New redistributed blobs (firmware, Proton, Steam bits): update `LICENSES/NOTICE` and `docs/THIRD_PARTY.md` in the same change.
+- Qualcomm firmware is proprietary — list it; never claim it is free software.
+- Scraper APIs (SGDB/TGDB/ScreenScraper): keys + attribution + local cache; no CDN rehost.

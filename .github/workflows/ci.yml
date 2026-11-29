@@ -1,0 +1,23 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Session + unit tests
+        run: |
+          bash -n system_files/usr/bin/neoos-session-select
+          bash -n system_files/usr/bin/neoos-run-windows
+          bash -n system_files/usr/bin/neoos-import-windows
+          python3 -m unittest discover -s tests/unit -p 'test_*.py' -v
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+      - name: Build Image Writer
+        run: dotnet build -c Release tools/sd-writer/NeoOS.ImageWriter.csproj

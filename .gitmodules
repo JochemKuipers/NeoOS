@@ -1,0 +1,3 @@
+[submodule "frontends/neostation"]
+	path = frontends/neostation
+	url = https://github.com/JochemKuipers/neostation-frontend.git

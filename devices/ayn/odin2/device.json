@@ -1,0 +1,10 @@
+{
+  "id": "odin2",
+  "name": "Odin 2",
+  "manufacturer": "AYN",
+  "manufacturer_id": "ayn",
+  "soc": "sm8550",
+  "image_slug": "ayn-odin2",
+  "openabl": true,
+  "notes": "Primary NeoOS target. Backup abl_a/abl_b before OpenABL."
+}

@@ -1,0 +1,21 @@
+---
+description: Device overlay and image_slug layout under devices/
+globs: devices/**/*
+alwaysApply: false
+---
+
+# Devices layout
+
+Path: `devices/<company>/<device>/` (example: `devices/ayn/odin2/`).
+
+Each device needs at least:
+
+- `device.json` — `id`, `name`, `manufacturer`, `manufacturer_id`, `soc`, `image_slug`, `openabl`
+- `README.md`
+
+**`image_slug`** must include the manufacturer: `<manufacturer_id>-<device_id>`  
+→ `ayn-odin2`, not `odin2`.
+
+After adding/changing a device, update `tools/sd-writer/catalog/devices.json` to match (manufacturer → devices list).
+
+Do not put overlays at `devices/<device>/` (company folder required).

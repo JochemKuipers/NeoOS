@@ -1,0 +1,15 @@
+---
+description: Locked NeoOS product constraints — shell, branding, remote defaults
+alwaysApply: true
+---
+
+# Product constraints
+
+- **Shell** = NeoStation (`neostation --game-mode` via gamescope-session-plus). Never Steam Game Mode UI.
+- **Stores** = Heroic + Steam as acquire/launch only; custom Windows import stays forever.
+- **Frontend packaging** = native RPM in the image. Never AppImage/Flatpak as the session client.
+- **Desktop** = Plasma is a real fallback with Return-to-NeoStation; default boot is Game Mode.
+- **Branding** = no Valve marks/assets as NeoOS identity; no ROCKNIX/Batocera branding or NC art.
+- **Remote** = SSH / KRDP / Tailscale off by default on public image recipes (`NEOOS_LAB=1` only for lab).
+- **Passwords** = no shared default; firstboot sets user password.
+- **Primary HW** = Odin 2 first; design Thor dual-screen in, implement after Odin 2 MVP.
