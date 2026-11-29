@@ -14,6 +14,7 @@ def resolve_field_source(
     """Return scraper id for a metadata field.
 
     kind: 'retro' | 'windows'
+    Mirrors frontends/neostation/lib/utils/scraper_field_resolve.dart
     """
     per_game = per_game or {}
     per_field_default = per_field_default or {}
@@ -23,8 +24,12 @@ def resolve_field_source(
         return per_field_default[field]
     if kind == "windows":
         return "steamgriddb"
-    # retro default chain head
     return "screenscraper"
+
+
+def retro_fallback_chain(preferred: str) -> list[str]:
+    chain = ["screenscraper", "thegamesdb"]
+    return [preferred] + [s for s in chain if s != preferred]
 
 
 class TestScraperResolve(unittest.TestCase):
@@ -53,6 +58,16 @@ class TestScraperResolve(unittest.TestCase):
                 per_field_default={"description": "thegamesdb"},
             ),
             "thegamesdb",
+        )
+
+    def test_retro_fallback_chain(self) -> None:
+        self.assertEqual(
+            retro_fallback_chain("screenscraper"),
+            ["screenscraper", "thegamesdb"],
+        )
+        self.assertEqual(
+            retro_fallback_chain("thegamesdb"),
+            ["thegamesdb", "screenscraper"],
         )
 
 
