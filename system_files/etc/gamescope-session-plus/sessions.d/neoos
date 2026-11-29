@@ -1,0 +1,4 @@
+# /etc override (writable on ostree). Sourced after /usr sessions.d.
+# Ensures Game Mode works even before usr overlay / image bake includes patches.
+CLIENTCMD="/usr/bin/neostation --game-mode"
+GAMESCOPE_STEAM=0

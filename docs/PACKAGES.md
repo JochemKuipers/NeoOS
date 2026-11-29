@@ -7,6 +7,7 @@ Machine-readable twin: [`../manifests/packages.json`](../manifests/packages.json
 | Package | Role | Milestone |
 |---|---|---|
 | `neoos-neostation` | Native NeoStation RPM (`--game-mode`) | M1 |
+| `neoos-osk` | Wayland split OSK overlay (`gamescope-0`) | M2 |
 | `neoos-host` | D-Bus privileged ops for shell settings | M1 |
 | `neoos-session-select` | Switch Game Mode ↔ Desktop; boot default | M1 |
 | `neoos-run-windows` | Launch EXE via FEX + Proton | M1 |

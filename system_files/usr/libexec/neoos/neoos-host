@@ -113,19 +113,95 @@ def apply_timezone(args: dict | None) -> dict:
     return {"ok": r.returncode == 0, "timezone": timezone, "stderr": r.stderr.strip()}
 
 
+def list_timezones(_args: object = None) -> list:
+    """IANA zones from timedatectl (what ApplyTimezone accepts)."""
+    try:
+        out = subprocess.check_output(
+            ["timedatectl", "list-timezones"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        )
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        return ["UTC"]
+    zones = [line.strip() for line in out.splitlines() if line.strip()]
+    return zones or ["UTC"]
+
+
+def detect_timezone(_args: object = None) -> dict:
+    """Best-effort TZ from public IP after network is up (OOBE)."""
+    known = set(list_timezones())
+
+    def _try(url: str, json_key: str | None = None) -> str | None:
+        try:
+            out = subprocess.check_output(
+                ["curl", "-fsS", "--max-time", "5", "-A", "neoos-host/1", url],
+                text=True,
+                stderr=subprocess.DEVNULL,
+            ).strip()
+        except (FileNotFoundError, subprocess.CalledProcessError):
+            return None
+        if not json_key:
+            return out or None
+        try:
+            return str(json.loads(out).get(json_key) or "") or None
+        except json.JSONDecodeError:
+            return None
+
+    candidates = [
+        (_try("https://ipinfo.io/timezone"), "ipinfo"),
+        (_try("https://get.geojs.io/v1/ip/geo.json", "timezone"), "geojs"),
+        (_try("https://ipapi.co/timezone/"), "ipapi"),
+        (_try("https://worldtimeapi.org/api/ip", "timezone"), "worldtime"),
+    ]
+    for tz, source in candidates:
+        if tz and tz in known:
+            return {"timezone": tz, "source": source}
+    return {"timezone": "UTC", "source": "fallback"}
+
+
+def _nmcli_terse_split(line: str) -> list[str]:
+    """Split nmcli -t fields (':' sep, '\\' escapes)."""
+    parts: list[str] = []
+    cur: list[str] = []
+    esc = False
+    for ch in line:
+        if esc:
+            cur.append(ch)
+            esc = False
+        elif ch == "\\":
+            esc = True
+        elif ch == ":":
+            parts.append("".join(cur))
+            cur = []
+        else:
+            cur.append(ch)
+    parts.append("".join(cur))
+    return parts
+
+
 def list_wifi(_args: object = None) -> list:
+    try:
+        subprocess.run(
+            ["nmcli", "dev", "wifi", "rescan"],
+            check=False,
+            capture_output=True,
+            timeout=15,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        pass
     try:
         out = subprocess.check_output(
             ["nmcli", "-t", "-f", "SSID,SIGNAL,SECURITY", "dev", "wifi", "list"],
             text=True,
             stderr=subprocess.DEVNULL,
+            timeout=20,
         )
-    except (FileNotFoundError, subprocess.CalledProcessError):
+    except (FileNotFoundError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
         return []
     rows = []
     seen: set[str] = set()
     for line in out.splitlines():
-        parts = line.split(":")
+        parts = _nmcli_terse_split(line)
         if len(parts) >= 2 and parts[0] and parts[0] not in seen:
             seen.add(parts[0])
             rows.append(
@@ -138,7 +214,25 @@ def list_wifi(_args: object = None) -> list:
     return rows
 
 
+def _active_wifi_ssid() -> str | None:
+    try:
+        out = subprocess.check_output(
+            ["nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "dev", "status"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        )
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        return None
+    for line in out.splitlines():
+        parts = _nmcli_terse_split(line)
+        if len(parts) >= 4 and parts[1] == "wifi" and parts[2] == "connected":
+            return parts[3] or None
+    return None
+
+
 def network_ready(_args: object = None) -> dict:
+    """ready=True only for wired — OOBE still shows Wi‑Fi when already on wifi."""
+    wifi_ssid = _active_wifi_ssid()
     try:
         out = subprocess.check_output(
             ["nmcli", "-t", "-f", "DEVICE,TYPE,STATE", "dev", "status"],
@@ -146,12 +240,33 @@ def network_ready(_args: object = None) -> dict:
             stderr=subprocess.DEVNULL,
         )
     except (FileNotFoundError, subprocess.CalledProcessError):
-        return {"ready": False, "via": None}
+        return {
+            "ready": False,
+            "via": None,
+            "wifi_connected": False,
+            "ssid": None,
+        }
+    via = None
     for line in out.splitlines():
-        parts = line.split(":")
-        if len(parts) >= 3 and parts[2] == "connected":
-            return {"ready": True, "via": parts[1]}  # ethernet / wifi / …
-    return {"ready": False, "via": None}
+        parts = _nmcli_terse_split(line)
+        if len(parts) < 3 or parts[2] != "connected":
+            continue
+        typ = parts[1]
+        if typ in ("ethernet", "bond", "vlan", "bridge"):
+            return {
+                "ready": True,
+                "via": typ,
+                "wifi_connected": bool(wifi_ssid),
+                "ssid": wifi_ssid,
+            }
+        if typ == "wifi" and via is None:
+            via = "wifi"
+    return {
+        "ready": False,
+        "via": via,
+        "wifi_connected": bool(wifi_ssid),
+        "ssid": wifi_ssid,
+    }
 
 
 def connect_wifi(args: dict | None) -> dict:
@@ -262,6 +377,8 @@ METHODS = {
     "SetFirstbootStep": set_firstboot_step,
     "ApplyLocale": apply_locale,
     "ApplyTimezone": apply_timezone,
+    "ListTimezones": list_timezones,
+    "DetectTimezone": detect_timezone,
     "ListWifi": list_wifi,
     "NetworkReady": network_ready,
     "ConnectWifi": connect_wifi,

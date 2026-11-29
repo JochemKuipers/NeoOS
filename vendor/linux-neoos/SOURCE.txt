@@ -1,0 +1,43 @@
+# linux-neoos provenance
+
+Pinned for rebuild (ADR 0003). Do not runtime-depend on Armada images.
+
+| Field | Value |
+|---|---|
+| Primary extract (lab) | Armada OS `20261109` aarch64 SM8550 image |
+| Armada `.img.gz` sha256 | `5e27e294ba73bda74c09d4b1b7b3913c497f1640d63dd961e138ba98f6712d9f` |
+| Kernel | `7.2.6` (`Image` from Armada `/KERNEL` boot.img) |
+| Lineage | ROCKNIX SM8550 BSP (Armada rebuild); NeoOS pins binaries locally |
+| Upstream tree (rebuild target) | https://github.com/ROCKNIX/distribution `next` |
+| Prior ROCKNIX extract | `ROCKNIX-SM8550.aarch64-20261101` → `boot/from-rocknix-20261101/` (7.2.0) |
+| Device tree path | `projects/ROCKNIX/devices/SM8550/linux/dts/qcom/` |
+| Primary DTS | `qcs8550-ayn-odin2.dts` (+ common) |
+| Also | `odin2mini`, `odin2portal`, `thor` |
+| Bootloader | OpenABL v1.2 SM8550 |
+
+## Local lab copies (gitignored binaries)
+
+| Path | Notes |
+|---|---|
+| `boot/dtbs/*.dtb` | AYN DTBs (from Armada 20261109; hashes below) |
+| `boot/from-armada-20261109/Image` | Uncompressed ARM64 Image for `mk-neoos-bootimg` |
+| `boot/from-armada-20261109/KERNEL.armada-reference` | Stock Armada Android boot.img (~83M) |
+| `modules/7.2.6/` | Modules matching Armada Image |
+| `firmware/{ath12k,qca,qcom}/` | Wi‑Fi/BT + slim SM8550 qcom blobs → `/usr/lib/firmware` |
+| `firmware/qcom/a740_sqe.fw` | linux-firmware (Adreno 740 SQE); Armada tree omits this |
+| `firmware/qcom/gmu_gen70200.bin` | linux-firmware (Adreno 740 GMU companion) |
+| `boot/from-rocknix-20261101/` | Older 7.2.0 Image (composefs-less; keep as fallback) |
+| `sha256sums.txt` | Digests for Image + DTBs |
+
+NeoOS bootc packs **Android boot.img** `/KERNEL` (Image.gz + DTBs + initramfs)
+via `mk-neoos-bootimg`. Prefer Armada 7.2.6 over ROCKNIX 7.2.0 (Fedora-shaped
+BSP; OpenABL already ships Armada’s ~83M `/KERNEL`).
+
+## Rebuild sketch
+
+```bash
+# Preferred long-term: rebuild Image from ROCKNIX SM8550 tree and replace pin
+./fetch-rocknix-tree.sh /mnt/storage/neoos-lab/rocknix-sm8550
+# Interim: extract from Armada release img (see tools notes / agent history)
+# Copy Image + modules + dtbs → vendor/, then tools/image/make-bootimg.sh
+```

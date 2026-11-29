@@ -1,0 +1,44 @@
+#!/usr/bin/bash
+# On-device SD → internal installer (M3). Preview works off-device; --apply needs UFS.
+set -euo pipefail
+
+PRESET="balanced"
+CUSTOM=""
+APPLY=0
+TOTAL_GIB="${NEOOS_USERDATA_TOTAL_GIB:-128}"
+USED_GIB="${NEOOS_ANDROID_USED_GIB:-12}"
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --preset) PRESET=$2; shift 2 ;;
+    --custom-android-gib) CUSTOM=$2; shift 2 ;;
+    --preview) shift ;;
+    --apply) APPLY=1; shift ;;
+    --userdata-total-gib) TOTAL_GIB=$2; shift 2 ;;
+    --android-used-gib) USED_GIB=$2; shift 2 ;;
+    -h|--help)
+      echo "Usage: $0 [--preview|--apply] --preset keep_android_large|balanced|neoos_large|custom"
+      exit 0
+      ;;
+    *) echo "unknown: $1" >&2; exit 2 ;;
+  esac
+done
+
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+export PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
+OUT=$(python3 -c "
+from neoos_installer_presets import allocate
+kw = dict(userdata_total_gib=float('$TOTAL_GIB'), android_used_gib=float('$USED_GIB'))
+custom = '$CUSTOM'
+if custom:
+    kw['custom_android_gib'] = float(custom)
+a, n = allocate('$PRESET', **kw)
+print(f'{a} {n}')
+")
+read -r ANDROID NEOOS <<<"$OUT"
+echo "Android ${ANDROID} GiB → NeoOS ${NEOOS} GiB (preset=$PRESET)"
+
+if [[ "$APPLY" -eq 1 ]]; then
+  echo "neoos-installer: --apply needs live device UFS layout" >&2
+  exit 1
+fi

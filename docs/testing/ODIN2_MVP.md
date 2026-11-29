@@ -1,15 +1,36 @@
 # Odin 2 MVP hardware checklist
 
-**Device needed:** AYN Odin 2. In-repo M2 stubs are ready; ask when you can
-flash OpenABL + SD and leave the device on LAN/Tailscale for lab SSH.
+Live baseline: [`ODIN2_LAB_BASELINE.md`](ODIN2_LAB_BASELINE.md). Lab dumps:
+`lab/odin2-baseline/` (gitignored).
 
-1. Backup Android; OpenABL backup + flash (human).
-2. SD Writer → verify image → boot NeoOS.
-3. Game Mode: NeoStation visible, pad, Wi‑Fi, audio, suspend/resume.
-4. Nested emu launch/return; custom Windows or Proton smoke.
-5. Desktop + Return to NeoStation; boot-to-desktop setting round-trip.
-6. Remote still off by default; enable SSH once, then disable.
-7. Internal install with size preset; reboot internal; SD recovery works.
-8. OS update + rollback (including KERNEL.BAK path).
+## Android-side (done)
 
-Lab: see `docs/dev/LAB_DEVICE.md`.
+- [x] ADB + Magisk Shell root (`su -c`)
+- [x] ABL `abl_a`/`abl_b` backup off-device (identical 1 MiB ELF dumps)
+- [x] Partition map / slot `_a` / lock state captured
+- [x] OpenABL **v1.2** SM8550 flashed to both slots (Magisk `dd`; verified)
+- [x] First OpenABL menu + Android boot confirmed (ADB up, slot `_a`)
+
+## Linux preflight on device (ROCKNIX, done)
+
+- [x] USB gadget SSH reachable (`169.254.170.2`)
+- [x] GPU/DRM nodes present (`/dev/dri/card0`, `renderD128`)
+- [x] Built-in gamepad enumerates (`AYN Odin2 Gamepad`)
+- [x] Audio devices enumerate (`AYN-Odin2` ALSA)
+- [x] Wi-Fi/BT firmware load confirmed; Wi-Fi unblock path works
+- [x] Suspend interfaces available (`mem`, `s2idle/deep`)
+
+## NeoOS bring-up
+
+1. [x] Produce NeoOS SD (bootc + OpenABL `/KERNEL`); boot to TTY (`root` / `neoos`).
+2. [x] Display + built-in pad OK on NeoOS; audio after BSP firmware path.
+3. [x] BSP: Armada `7.2.6` Image + initramfs; `composefs=0`; USB host + Wi‑Fi (NM-wifi) working.
+4. [x] Lab SSH (`root@` LAN) + console quiet (`kernel.printk`).
+5. [x] Game Mode: Turnip + gamescope on DSI-1 @ 60 FPS. Splash stripped from `/KERNEL` initrd. Session `sessions.d/neoos` with `GAMESCOPE_STEAM=0` (NeoStation is not Steam UI). Flutter linux-arm NeoStation running on device (`--game-mode`). Baked into Containerfile (`packages/neostation/bundle`); live SD persists via usr overlay + `/etc` session.
+6. [~] Nested launch OK; `neoos-emu-bridge` + nestopia/`nestest.nes` smoke; FEX+Proton still open.
+7. Desktop + Return to NeoStation; boot-to-desktop setting round-trip.
+8. Remote off by default on public images; lab SSH OK.
+9. Internal install with size preset; reboot internal; SD recovery works.
+10. OS update + rollback (including `KERNEL.BAK` path).
+
+Lab SSH notes: see [`LAB_DEVICE.md`](../dev/LAB_DEVICE.md).

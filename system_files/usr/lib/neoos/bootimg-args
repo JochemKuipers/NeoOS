@@ -1,0 +1,41 @@
+# ABL/header-v0 geometry — sourced by mk-neoos-bootimg + neoos-bootimg-update.
+# Keep identical between image build and on-device regen (ADR 0007).
+NEOOS_BOOTIMG_ARGS="--base 0x10000000 --pagesize 2048 --kernel_offset 0x00008000 --ramdisk_offset 0x06000000 --tags_offset 0x00000100 --header_version 0 --os_version 12.0.0"
+NEOOS_CMDLINE_MAX=512
+
+# BLS options → /KERNEL cmdline. ostree= leads so a truncated header keeps root.
+neoos_bootimg_cmdline() {
+    local t ostree_arg="" rest="" rflags=""
+    local -
+    set -f
+    for t in $1; do
+        case "${t}" in
+            console=ttyS0) continue ;;
+            ostree=*) ostree_arg="${t}" ;;
+            rootflags=*) rflags="${rflags:+${rflags},}${t#rootflags=}" ;;
+            *) rest="${rest} ${t}" ;;
+        esac
+    done
+    [ -n "${ostree_arg}" ] || return 1
+    rflags="${rflags//,space_cache=v2/}"
+    [ -n "${rflags}" ] && rest="${rest} rootflags=${rflags}"
+    printf '%s%s' "${ostree_arg}" "${rest}"
+}
+
+neoos_bootimg_content_id() {
+    sha256sum "$@" | awk '{print $1}' | tr '\n' ' '
+}
+
+# Args: linux initrd options dtb_list args_file content_id
+neoos_bootimg_id() {
+    { printf '%s\n%s\n%s\n%s\n' "$1" "$2" "$3" "$6"; cat "$4" "$5"; } | sha256sum | cut -d' ' -f1
+}
+
+neoos_default_bls_entry() {
+    local f v
+    for f in "$1"/loader/entries/*.conf; do
+        [ -f "$f" ] || continue
+        v=$(sed -n 's/^version //p' "$f" | head -1)
+        printf '%s\t%s\n' "${v:-0}" "$f"
+    done | sort -rn | head -1 | cut -f2
+}

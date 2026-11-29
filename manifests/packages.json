@@ -3,21 +3,27 @@
   "updated": "2026-11-29",
   "notes": "NEVRA/hash pins freeze after first Odin 2 smoke. Placeholders until then.",
   "first_party": [
-    {"name": "neoos-neostation", "status": "planned", "milestone": "M1"},
+    {"name": "neoos-neostation", "status": "linux-arm docker build in progress", "milestone": "M1"},
     {"name": "neoos-host", "status": "planned", "milestone": "M1"},
     {"name": "neoos-session-select", "status": "stub", "milestone": "M1"},
     {"name": "neoos-run-windows", "status": "planned", "milestone": "M1"},
     {"name": "neoos-import-windows", "status": "planned", "milestone": "M1"},
     {"name": "neoos-imager", "status": "planned", "milestone": "M2"},
-    {"name": "neoos-installer", "status": "planned", "milestone": "M3"},
-    {"name": "neoos-bootimg-update", "status": "planned", "milestone": "M2"}
+    {"name": "neoos-installer", "status": "stub", "milestone": "M3"},
+    {"name": "neoos-bootimg-update", "status": "stub", "milestone": "M2"},
+    {"name": "mk-neoos-bootimg", "status": "stub", "milestone": "M2"}
   ],
   "runtime_pins": {
     "fex": {"version": null, "source": "TBD — match Armada/Pocknix at bring-up"},
     "proton_ge_aarch64": {"version": null, "tarball": "GE-Proton*-aarch64.tar.gz"},
     "proton_cachyos": {"version": null, "note": "CachyOS Proton 11 lineage preferred by Armada"},
     "mesa_turnip": {"nevr": null},
-    "linux_neoos": {"version": null, "provenance": "ROCKNIX-derived rebuild"}
+    "linux_neoos": {
+      "version": "7.2.6",
+      "provenance": "Armada 20261109 extract (sha256 5e27e294…); lineage ROCKNIX SM8550 — see vendor/linux-neoos/SOURCE.txt",
+      "dts": "qcs8550-ayn-odin2.dts",
+      "note": "Pinned Image+modules under vendor/linux-neoos/; rebuild from ROCKNIX tree later"
+    }
   },
   "mvp": [
     "gamescope",
@@ -26,6 +32,8 @@
     "pipewire",
     "inputplumber",
     "NetworkManager",
+    "NetworkManager-wifi",
+    "wpa_supplicant",
     "bluez",
     "udisks2",
     "retroarch",

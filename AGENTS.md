@@ -29,7 +29,7 @@ Workspace root is this repo. NeoStation lives at `frontends/neostation/` (git su
 
 ## Architecture pointers
 
-- ADRs: `docs/adr/` (start at `0001`–`0010`)
+- ADRs: `docs/adr/` (start at `0001`–`0011`; NeoStation Wayland = 0011)
 - Research: `docs/research/RESEARCH_LOG.md`
 - Packages: `docs/PACKAGES.md`, `manifests/packages.json`
 - Session: `system_files/` + `CLIENTCMD=/usr/bin/neostation --game-mode`
@@ -48,13 +48,15 @@ When stuck on hardware: ask the user for the device; do not invent BSP numbers.
 ## Commands
 
 ```bash
-python3 -m unittest discover -s tests/unit -p 'test_*.py' -v
+just doctor   # toolchain presence
+just lint     # format + analyzers (warnings as errors)
+just test
 dotnet build -c Release tools/sd-writer/NeoOS.ImageWriter.csproj
 dotnet run --project tools/sd-writer/NeoOS.ImageWriter.csproj
 git submodule update --init --recursive
 ```
 
-`just` targets exist in `Justfile` when `just` is installed.
+Host toolchain: `docs/dev/TOOLCHAIN.md`. CSharpier is a local `dotnet` tool; shell lint uses `shellcheck`.
 
 ## Git
 
@@ -73,3 +75,4 @@ git submodule update --init --recursive
 - Smallest change that works (ponytail / YAGNI).
 - Prefer latest stable deps, Actions, and base images (see `.cursor/rules/keep-deps-current.mdc`).
 - Update ADRs / NOTICE / PACKAGES when architecture or redistributed blobs change.
+- **Lint/format**: always format and run analyzers; treat warnings as errors (see `.cursor/rules/lint-format-warnings.mdc`). `just lint` when available.

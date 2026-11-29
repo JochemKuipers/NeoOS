@@ -1,37 +1,37 @@
 #!/usr/bin/bash
-# Launch a Windows EXE via FEX + Proton (M1 stub).
-# Usage: neoos-run-windows [--proton ge|cachy] <exe> [args...]
+# Launch a registered Windows library entry via FEX + system Proton.
+# Usage: neoos-run-windows <id|/path/to.exe>
 set -euo pipefail
 
-PROTON_FLAVOR=ge
-while [[ $# -gt 0 ]]; do
-  case "$1" in
-    --proton)
-      PROTON_FLAVOR=$2
-      shift 2
-      ;;
-    --)
-      shift
-      break
-      ;;
-    -*)
-      echo "Unknown option: $1" >&2
-      exit 2
-      ;;
-    *)
-      break
-      ;;
-  esac
-done
-
-if [[ $# -lt 1 ]]; then
-  echo "Usage: $0 [--proton ge|cachy] <exe> [args...]" >&2
-  exit 2
+[[ $# -eq 1 ]] || { echo "Usage: $0 <id|exe>" >&2; exit 2; }
+TARGET=$1
+META=""
+if [[ -f "$HOME/NeoOS/library/windows/${TARGET}.json" ]]; then
+  META="$HOME/NeoOS/library/windows/${TARGET}.json"
+elif [[ -e "$TARGET" ]]; then
+  PATH_IN=$(readlink -f "$TARGET")
+  PREFIX="${NEOOS_WINDOWS_PREFIX:-$HOME/NeoOS/prefixes/default}"
+else
+  echo "unknown entry: $TARGET" >&2
+  exit 1
 fi
 
-EXE=$1
-shift
+if [[ -n "$META" ]]; then
+  eval "$(python3 -c "import json;d=json.load(open('$META'));print(f\"PATH_IN={d['path']!r}; PREFIX={d['prefix']!r}\")")"
+fi
 
-# ponytail: real FEX+Proton paths land when packages are pinned (ADR 0005)
-echo "neoos-run-windows: flavor=$PROTON_FLAVOR exe=$EXE (stub — FEX/Proton not wired yet)" >&2
+FEX="${NEOOS_FEX:-fex-emu}"
+PROTON="${NEOOS_PROTON:-/usr/share/neoos/proton/proton}"
+export WINEPREFIX="$PREFIX"
+export STEAM_COMPAT_DATA_PATH="$PREFIX"
+mkdir -p "$PREFIX"
+
+if [[ -x "$PROTON" ]]; then
+  exec "$FEX" "$PROTON" run "$PATH_IN"
+fi
+# ponytail: fall back to wine if Proton package not installed yet
+if command -v wine64 >/dev/null; then
+  exec "$FEX" wine64 "$PATH_IN"
+fi
+echo "neoos-run-windows: no Proton/wine runtime (install neoos proton/fex packages)" >&2
 exit 1

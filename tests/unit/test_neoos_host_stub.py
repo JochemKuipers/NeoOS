@@ -1,4 +1,5 @@
 """Tests for neoos-host surface."""
+
 from __future__ import annotations
 
 import json
@@ -40,9 +41,7 @@ class TestNeoosHost(unittest.TestCase):
                 "XDG_STATE_HOME": str(Path(tmp) / "state"),
                 "XDG_CONFIG_HOME": str(Path(tmp) / "config"),
             }
-            self.assertEqual(
-                json.loads(self._run("GetDefaultSession", env=env)), "gamemode"
-            )
+            self.assertEqual(json.loads(self._run("GetDefaultSession", env=env)), "gamemode")
 
     def test_set_remote_persists(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -51,9 +50,7 @@ class TestNeoosHost(unittest.TestCase):
                 "XDG_STATE_HOME": str(Path(tmp) / "state"),
                 "XDG_CONFIG_HOME": str(Path(tmp) / "config"),
             }
-            out = json.loads(
-                self._run("SetRemote", '{"remote_ssh": true}', env=env)
-            )
+            out = json.loads(self._run("SetRemote", '{"remote_ssh": true}', env=env))
             self.assertTrue(out["remote_ssh"])
             status = json.loads(self._run("GetStatus", env=env))
             self.assertTrue(status["remote_ssh"])

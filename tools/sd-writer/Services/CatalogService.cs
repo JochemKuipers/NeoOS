@@ -15,7 +15,7 @@ public static class CatalogService
         var path = ResolveCatalogPath();
         var json = File.ReadAllText(path);
         return JsonSerializer.Deserialize<CatalogRoot>(json, JsonOptions)
-               ?? throw new InvalidOperationException($"Empty catalog at {path}");
+            ?? throw new InvalidOperationException($"Empty catalog at {path}");
     }
 
     /// <summary>
@@ -38,13 +38,17 @@ public static class CatalogService
         var candidates = new[]
         {
             Path.Combine(AppContext.BaseDirectory, "catalog", "devices.json"),
-            Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "catalog", "devices.json")),
+            Path.GetFullPath(
+                Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "catalog", "devices.json")
+            ),
         };
         foreach (var c in candidates)
         {
-            if (File.Exists(c)) return c;
+            if (File.Exists(c))
+                return c;
         }
         throw new FileNotFoundException(
-            "catalog/devices.json not found. Ship it next to the app or run from the repo.");
+            "catalog/devices.json not found. Ship it next to the app or run from the repo."
+        );
     }
 }

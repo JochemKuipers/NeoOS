@@ -1,0 +1,15 @@
+#!/usr/bin/bash
+# Force Type-C data role to host (Armada mtp-gadget uses the same sysfs).
+# Needs ADSP/pmic_glink so the usb_role switch exists.
+set -euo pipefail
+modprobe qcom_q6v5_pas 2>/dev/null || true
+for i in 1 2 3 4 5 6 7 8 9 10; do
+  [[ -d /sys/class/usb_role ]] && break
+  sleep 1
+done
+shopt -s nullglob
+for role in /sys/class/usb_role/*/role; do
+  echo host >"$role" || true
+  echo "neoos-usb-host: $role -> $(cat "$role" 2>/dev/null || true)"
+done
+ls /sys/class/remoteproc 2>/dev/null || true

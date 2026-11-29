@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Dev copy of neoos-host — keep in sync with system_files/usr/libexec/neoos/neoos-host."""
+
 from __future__ import annotations
 
 import runpy

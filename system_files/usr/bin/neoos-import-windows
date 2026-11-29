@@ -1,30 +1,38 @@
 #!/usr/bin/bash
-# Import a Windows EXE or run an installer into a prefix (M1 stub).
-# Usage: neoos-import-windows [--installer] <path>
+# Import a Windows EXE or installer into a prefix; print JSON for NeoStation.
+# Usage: neoos-import-windows [--installer] [--prefix <dir>] <path>
 set -euo pipefail
 
 MODE=exe
+PREFIX="${NEOOS_WINDOWS_PREFIX:-$HOME/NeoOS/prefixes/default}"
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --installer)
-      MODE=installer
-      shift
-      ;;
-    -*)
-      echo "Unknown option: $1" >&2
-      exit 2
-      ;;
-    *)
-      break
-      ;;
+    --installer) MODE=installer; shift ;;
+    --prefix) PREFIX=$2; shift 2 ;;
+    -*) echo "Unknown option: $1" >&2; exit 2 ;;
+    *) break ;;
   esac
 done
+[[ $# -eq 1 ]] || { echo "Usage: $0 [--installer] [--prefix DIR] <path>" >&2; exit 2; }
+PATH_IN=$(readlink -f "$1")
+[[ -e "$PATH_IN" ]] || { echo "missing: $PATH_IN" >&2; exit 1; }
 
-if [[ $# -ne 1 ]]; then
-  echo "Usage: $0 [--installer] <path>" >&2
-  exit 2
-fi
-
-PATH_IN=$1
-echo "neoos-import-windows: mode=$MODE path=$PATH_IN (stub — prefix create not wired yet)" >&2
-exit 1
+mkdir -p "$PREFIX"
+ENTRY="$HOME/NeoOS/library/windows"
+mkdir -p "$ENTRY"
+BASE=$(basename "$PATH_IN")
+ID=$(printf '%s' "$PATH_IN" | sha256sum | cut -c1-12)
+META="$ENTRY/${ID}.json"
+python3 -c "
+import json
+json.dump({
+  'id': '$ID',
+  'title': '''${BASE}''',
+  'path': '''${PATH_IN}''',
+  'prefix': '''${PREFIX}''',
+  'mode': '''${MODE}''',
+  'kind': 'windows',
+}, open('''${META}''', 'w'), indent=2)
+print(open('''${META}''').read())
+"
+echo "neoos-import-windows: registered $META (launch: neoos-run-windows $ID)" >&2

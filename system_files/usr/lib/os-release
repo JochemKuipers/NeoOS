@@ -1,0 +1,15 @@
+NAME="NeoOS"
+PRETTY_NAME="NeoOS 0.1 (Game Mode)"
+ID=neoos
+ID_LIKE="fedora"
+VERSION="0.1.0"
+VERSION_ID="0.1"
+BUILD_ID="dev"
+VARIANT="Game Mode"
+VARIANT_ID="gamemode"
+ANSI_COLOR="0;36"
+HOME_URL="https://github.com/JochemKuipers/NeoOS"
+DOCUMENTATION_URL="https://github.com/JochemKuipers/NeoOS"
+BUG_REPORT_URL="https://github.com/JochemKuipers/NeoOS/issues"
+DEFAULT_HOSTNAME="neoos"
+# Bootc base is Fedora; ID_LIKE keeps dnf/rpm tooling happy.

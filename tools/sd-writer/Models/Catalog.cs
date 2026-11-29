@@ -57,14 +57,14 @@ public sealed class RemovableDisk
     public required string Label { get; init; }
     public long SizeBytes { get; init; }
 
-    public string Display =>
-        $"{Label} — {Path} ({FormatSize(SizeBytes)})";
+    public string Display => $"{Label} — {Path} ({FormatSize(SizeBytes)})";
 
     public override string ToString() => Display;
 
     static string FormatSize(long bytes)
     {
-        if (bytes <= 0) return "unknown size";
+        if (bytes <= 0)
+            return "unknown size";
         var gb = bytes / (1024.0 * 1024 * 1024);
         return $"{gb:0.#} GiB";
     }

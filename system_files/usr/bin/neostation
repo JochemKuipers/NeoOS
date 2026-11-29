@@ -1,0 +1,5 @@
+#!/usr/bin/bash
+# NeoStation Game Mode entry (Flutter linux-arm64 bundle).
+# Bundle lives at /usr/lib/neostation/ (neoos-neostation / Containerfile COPY).
+set -euo pipefail
+exec /usr/lib/neostation/neostation "$@"

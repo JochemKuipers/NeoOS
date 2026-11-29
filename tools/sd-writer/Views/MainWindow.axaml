@@ -1,84 +1,110 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="using:NeoOS.ImageWriter.ViewModels"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="520" d:DesignHeight="560"
-        x:Class="NeoOS.ImageWriter.Views.MainWindow"
-        x:DataType="vm:MainViewModel"
-        Width="520" Height="560"
-        CanResize="False"
-        WindowStartupLocation="CenterScreen"
-        Title="NeoOS Image Writer">
+<Window
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:vm="using:NeoOS.ImageWriter.ViewModels"
+  xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  mc:Ignorable="d"
+  d:DesignWidth="520"
+  d:DesignHeight="560"
+  x:Class="NeoOS.ImageWriter.Views.MainWindow"
+  x:DataType="vm:MainViewModel"
+  Width="520"
+  Height="560"
+  CanResize="False"
+  WindowStartupLocation="CenterScreen"
+  Title="NeoOS Image Writer"
+>
+  <Design.DataContext>
+    <vm:MainViewModel />
+  </Design.DataContext>
 
-    <Design.DataContext>
-        <vm:MainViewModel />
-    </Design.DataContext>
+  <DockPanel Margin="24">
+    <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,16">
+      <TextBlock Text="NeoOS Image Writer" FontSize="22" FontWeight="SemiBold" />
+      <TextBlock
+        Text="Download the correct image for your handheld and write it to an SD card."
+        TextWrapping="Wrap"
+        Opacity="0.75"
+      />
+    </StackPanel>
 
-    <DockPanel Margin="24">
-        <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,16">
-            <TextBlock Text="NeoOS Image Writer" FontSize="22" FontWeight="SemiBold" />
-            <TextBlock Text="Download the correct image for your handheld and write it to an SD card."
-                       TextWrapping="Wrap" Opacity="0.75" />
-        </StackPanel>
+    <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,16,0,0">
+      <CheckBox
+        IsChecked="{Binding ConfirmErase}"
+        Content="I understand this erases the selected drive"
+      />
+      <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress}" Height="8" />
+      <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Opacity="0.85" />
+      <Button
+        Content="Write image to drive"
+        Command="{Binding WriteImageCommand}"
+        HorizontalAlignment="Stretch"
+        HorizontalContentAlignment="Center"
+        Padding="12"
+        Classes="accent"
+      />
+    </StackPanel>
 
-        <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,16,0,0">
-            <CheckBox IsChecked="{Binding ConfirmErase}"
-                      Content="I understand this erases the selected drive" />
-            <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress}" Height="8" />
-            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Opacity="0.85" />
-            <Button Content="Write image to drive"
-                    Command="{Binding WriteImageCommand}"
-                    HorizontalAlignment="Stretch"
-                    HorizontalContentAlignment="Center"
-                    Padding="12"
-                    Classes="accent" />
-        </StackPanel>
+    <StackPanel Spacing="12">
+      <StackPanel Spacing="4">
+        <TextBlock Text="Manufacturer" FontWeight="Medium" />
+        <ComboBox
+          ItemsSource="{Binding Manufacturers}"
+          SelectedItem="{Binding SelectedManufacturer}"
+          HorizontalAlignment="Stretch"
+        />
+      </StackPanel>
 
-        <StackPanel Spacing="12">
-            <StackPanel Spacing="4">
-                <TextBlock Text="Manufacturer" FontWeight="Medium" />
-                <ComboBox ItemsSource="{Binding Manufacturers}"
-                          SelectedItem="{Binding SelectedManufacturer}"
-                          HorizontalAlignment="Stretch" />
-            </StackPanel>
+      <StackPanel Spacing="4">
+        <TextBlock Text="Device" FontWeight="Medium" />
+        <ComboBox
+          ItemsSource="{Binding Devices}"
+          SelectedItem="{Binding SelectedDevice}"
+          HorizontalAlignment="Stretch"
+        />
+      </StackPanel>
 
-            <StackPanel Spacing="4">
-                <TextBlock Text="Device" FontWeight="Medium" />
-                <ComboBox ItemsSource="{Binding Devices}"
-                          SelectedItem="{Binding SelectedDevice}"
-                          HorizontalAlignment="Stretch" />
-            </StackPanel>
+      <StackPanel Spacing="4">
+        <TextBlock Text="Channel" FontWeight="Medium" />
+        <ComboBox
+          ItemsSource="{Binding Channels}"
+          SelectedItem="{Binding SelectedChannel}"
+          HorizontalAlignment="Stretch"
+        />
+      </StackPanel>
 
-            <StackPanel Spacing="4">
-                <TextBlock Text="Channel" FontWeight="Medium" />
-                <ComboBox ItemsSource="{Binding Channels}"
-                          SelectedItem="{Binding SelectedChannel}"
-                          HorizontalAlignment="Stretch" />
-            </StackPanel>
+      <StackPanel Spacing="4">
+        <DockPanel>
+          <Button
+            DockPanel.Dock="Right"
+            Content="Refresh"
+            Command="{Binding RefreshDisksCommand}"
+            Margin="8,0,0,0"
+          />
+          <TextBlock
+            Text="Target drive (removable only)"
+            FontWeight="Medium"
+            VerticalAlignment="Center"
+          />
+        </DockPanel>
+        <ComboBox
+          ItemsSource="{Binding Disks}"
+          SelectedItem="{Binding SelectedDisk}"
+          HorizontalAlignment="Stretch"
+        />
+      </StackPanel>
 
-            <StackPanel Spacing="4">
-                <DockPanel>
-                    <Button DockPanel.Dock="Right"
-                            Content="Refresh"
-                            Command="{Binding RefreshDisksCommand}"
-                            Margin="8,0,0,0" />
-                    <TextBlock Text="Target drive (removable only)" FontWeight="Medium"
-                               VerticalAlignment="Center" />
-                </DockPanel>
-                <ComboBox ItemsSource="{Binding Disks}"
-                          SelectedItem="{Binding SelectedDisk}"
-                          HorizontalAlignment="Stretch" />
-            </StackPanel>
-
-            <StackPanel Spacing="4">
-                <TextBlock Text="Will download" FontWeight="Medium" />
-                <TextBlock Text="{Binding DownloadPreview}"
-                           TextWrapping="Wrap"
-                           FontFamily="monospace"
-                           FontSize="12"
-                           Opacity="0.8" />
-            </StackPanel>
-        </StackPanel>
-    </DockPanel>
+      <StackPanel Spacing="4">
+        <TextBlock Text="Will download" FontWeight="Medium" />
+        <TextBlock
+          Text="{Binding DownloadPreview}"
+          TextWrapping="Wrap"
+          FontFamily="monospace"
+          FontSize="12"
+          Opacity="0.8"
+        />
+      </StackPanel>
+    </StackPanel>
+  </DockPanel>
 </Window>

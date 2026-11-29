@@ -1,4 +1,5 @@
 """Stub resolver for multi-scraper field sources (M3 fleshes this out)."""
+
 from __future__ import annotations
 
 import unittest
@@ -37,9 +38,7 @@ class TestScraperResolve(unittest.TestCase):
         self.assertEqual(resolve_field_source("cover"), "screenscraper")
 
     def test_windows_default_sgdb(self) -> None:
-        self.assertEqual(
-            resolve_field_source("cover", kind="windows"), "steamgriddb"
-        )
+        self.assertEqual(resolve_field_source("cover", kind="windows"), "steamgriddb")
 
     def test_per_game_override_wins(self) -> None:
         self.assertEqual(

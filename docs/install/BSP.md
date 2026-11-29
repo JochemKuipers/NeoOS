@@ -8,22 +8,36 @@ Pin ROCKNIX-derived SM8550 sources with hashes in `manifests/packages.json`.
 ## bootc image
 
 ```bash
-just build-image          # public
+just build-image          # docker buildx linux/arm64 (NetworkManager only — qemu-friendly)
+just build-image-desktop  # + plasma-desktop (slow under qemu; prefer native arm64)
 just build-lab            # NEOOS_LAB=1 — SSH + USB gadget
 ```
 
 Lab keys: copy `lab/authorized_keys` into the build context as
 `/tmp/lab-authorized_keys` (never commit the key file).
 
+## SD image layout (OpenABL)
+
+MBR (not stranded GPT) — Android `vold` / ABL friendly:
+
+| Part | Label | FS | Role |
+|---|---|---|---|
+| 1 | `NEOOS` | FAT | ESP: `/KERNEL` Android boot.img, BLS copies, openabl staging |
+| 2 | `boot` | ext4 | ostree boot (~1 GiB) |
+| 3 | `root` | btrfs | bootc root (remainder; expand on first boot) |
+
+`/KERNEL` = header v0 boot.img: gzipped `Image` + appended DTBs + initramfs;
+cmdline leads with `ostree=…`. Built by `mk-neoos-bootimg` / refreshed by
+`neoos-bootimg-update` (ADR 0007).
+
 ## OpenABL KERNEL sync
 
 After each ostree deploy, `neoos-bootimg-update` regenerates `/KERNEL` on the
-ESP (ADR 0007). Stub is in-tree; `mk-neoos-bootimg` arrives with the kernel pin.
+ESP. Stub is in-tree; real `mk-neoos-bootimg` lands with the `linux-neoos` pin
+([`vendor/linux-neoos/SOURCE.txt`](../../vendor/linux-neoos/SOURCE.txt)).
 
 ## Flash path
 
 1. NeoOS Image Writer (or `tools/sd-writer/neoos-write-sd`)
-2. OpenABL backup + flash ([OPENABL.md](OPENABL.md)) — **human-gated**
+2. OpenABL already on lab Odin 2 — see [OPENABL.md](OPENABL.md)
 3. Boot SD → OOBE → `neoos-hwcheck` / `neoos-smoke`
-
-**Needs Odin 2** for real validation.

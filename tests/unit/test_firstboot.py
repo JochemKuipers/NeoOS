@@ -1,4 +1,5 @@
 """SteamOS-shaped firstboot host/flag tests."""
+
 from __future__ import annotations
 
 import json

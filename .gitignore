@@ -1,11 +1,17 @@
-# Lab secrets — never commit private keys
+# Lab secrets — never commit private keys / device dumps
 lab/authorized_keys
 lab/*.pem
 lab/id_*
+lab/odin2-baseline/
 !lab/README.md
 
 # Build / OSTree / bootc
 /out/
+# Staged Flutter linux-arm64 bundle for Containerfile COPY (from out/neostation/bundle)
+/packages/neostation/bundle/
+# Cross-built neoos-osk binary (rebuild: cargo -p neoos-osk --release --target aarch64-unknown-linux-gnu)
+/packages/neoos-osk/dist/
+/packages/neoos-osk/target/
 /build/
 *.img
 *.img.xz
@@ -14,6 +20,16 @@ lab/id_*
 *.qcow2
 *.iso
 .bootc/
+
+# Large BSP binaries (hashes in vendor/linux-neoos/sha256sums.txt)
+vendor/linux-neoos/boot/from-rocknix-*/
+vendor/linux-neoos/boot/from-armada-*/
+vendor/linux-neoos/boot/Image
+vendor/linux-neoos/boot/Image.gz
+vendor/linux-neoos/modules/
+vendor/linux-neoos/firmware/
+vendor/linux-neoos/firmware-initrd/
+vendor/linux-neoos/upstream-rocknix/
 
 # Editors / OS
 .idea/

@@ -7,16 +7,14 @@ namespace NeoOS.ImageWriter.Services;
 
 public sealed class DownloadAndWriteService
 {
-    static readonly HttpClient Http = new()
-    {
-        Timeout = TimeSpan.FromHours(2),
-    };
+    static readonly HttpClient Http = new() { Timeout = TimeSpan.FromHours(2) };
 
     public async Task DownloadAsync(
         Uri uri,
         string destPath,
         IProgress<string>? status,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         status?.Report($"Downloading {uri}…");
         Directory.CreateDirectory(Path.GetDirectoryName(destPath)!);
@@ -26,7 +24,12 @@ public sealed class DownloadAndWriteService
         status?.Report($"Downloaded → {destPath}");
     }
 
-    public async Task VerifySha256Async(string path, string? expectedHex, IProgress<string>? status, CancellationToken ct)
+    public async Task VerifySha256Async(
+        string path,
+        string? expectedHex,
+        IProgress<string>? status,
+        CancellationToken ct
+    )
     {
         if (string.IsNullOrWhiteSpace(expectedHex))
         {
@@ -51,7 +54,8 @@ public sealed class DownloadAndWriteService
         string imagePath,
         RemovableDisk disk,
         IProgress<string>? status,
-        CancellationToken ct)
+        CancellationToken ct
+    )
     {
         if (!OperatingSystem.IsLinux())
             throw new PlatformNotSupportedException("Write path implemented for Linux first.");

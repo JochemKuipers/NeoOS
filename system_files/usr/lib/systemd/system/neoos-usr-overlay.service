@@ -1,0 +1,15 @@
+[Unit]
+Description=Mount NeoOS lab usr overlay (bootc-usr-ovl)
+DefaultDependencies=no
+After=local-fs.target
+Before=multi-user.target graphical.target
+# No-op when overlay upper is absent (clean image bake).
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Prefer /etc copy on lab devices if /usr overlay left a broken empty libexec.
+ExecStart=/bin/bash -c 's=/etc/neoos-usr-overlay.sh; [[ -x $s ]] || s=/usr/libexec/neoos/neoos-usr-overlay; exec "$s"'
+
+[Install]
+WantedBy=multi-user.target

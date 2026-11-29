@@ -26,5 +26,15 @@ land when those host packages are cut.
 
 ## CLI
 
-Same catalog/download logic will back `neoos-write-sd` for scripting (thin
-wrapper later). GUI is the primary UX.
+`neoos-write-sd` supports both catalog download and direct local image writes for
+lab bring-up. GUI remains the primary UX.
+
+Examples:
+
+```bash
+# Catalog mode (GitHub Releases)
+./neoos-write-sd --manufacturer ayn --device odin2 --channel stable --disk /dev/sdX
+
+# Direct image mode (bypass releases URL)
+./neoos-write-sd --image /path/to/NeoOS-stable-ayn-odin2.img.xz --disk /dev/sdX
+```

@@ -1,0 +1,15 @@
+[Unit]
+Description=NeoOS split OSK (Wayland layer-shell on gamescope)
+PartOf=neoos-gamemode.service
+After=neoos-gamemode.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/neoos-osk daemon --wayland-display gamescope-0
+Restart=on-failure
+RestartSec=2
+# gamescope socket lives here for the session user
+Environment=XDG_RUNTIME_DIR=%t
+
+[Install]
+WantedBy=neoos-gamemode.service

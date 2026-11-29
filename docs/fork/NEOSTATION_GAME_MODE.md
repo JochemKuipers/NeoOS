@@ -40,10 +40,32 @@ Uses `neoos-import-windows` / `neoos-run-windows`.
 Same design system. Overlay + shortcut always; Thor dock when bottom free.
 See ADR 0008.
 
+## On-screen keyboard
+
+System overlay: **`neoos-osk`** (Wayland layer-shell on `gamescope-0`,
+`gamescope_input_method` + uinput). NeoStation `NeoOskTextField` /
+`NeoOskShell` only IPC `show`/`hide` — no in-process Flutter board.
+See `docs/osk/phase0-findings.md` and `packages/neoos-osk/`.
+
+## Wayland port (shell client)
+
+**Today:** NeoStation Game Mode is X11 on gamescope Xwayland (`DISPLAY=:0`).
+
+**Plan:** native Wayland client on `gamescope-0` — see **ADR 0011**.
+
+| Phase | Summary |
+|---|---|
+| W0 | Spike: Flutter window on `WAYLAND_DISPLAY=gamescope-0` |
+| W1 | Session default Wayland for `--game-mode` |
+| W2 | OSK via `gamescope_input_method` (no uinput for shell fields) |
+| W3 | Nested launch + Odin quirks; Xwayland not required for the shell |
+
+Until W1, keep shipping the X11 embedder; do not block M2 image work on W0–W3.
+
 ## Firstboot (OS OOBE)
 
 SteamOS-shaped Game Mode wizard **before** the app library SetupWizard:
-welcome → language → timezone → Wi‑Fi → password → updates (optional) →
+welcome → language → Wi‑Fi → timezone → password → updates (optional) →
 Tailscale (skip default) → storage hint. See
 [`NEOSTATION_FIRSTBOOT.md`](NEOSTATION_FIRSTBOOT.md) and ADR 0010.
 
@@ -60,5 +82,6 @@ Nested child processes: `neoos-nested-launch -- <cmd>…` (wait for exit → ret
 ## Milestone mapping
 
 - M1: `--game-mode`, nested launch helper, desktop switch pending file + user unit, `neoos-host` CLI contract, firstboot flag
-- M3: full shell / scrapers / Windows UI / emu bridges
-- M4–M5: Companion + Thor
+- M2: flashable image + system `neoos-osk`; Wayland shell port **W0** can start in parallel (ADR 0011)
+- M3: full shell / scrapers / Windows UI / emu bridges; aim **W1–W2** if Odin validation allows
+- M4–M5: Companion + Thor; **W3** polish

@@ -1,0 +1,36 @@
+#!/usr/bin/bash
+# Launch an emulator core/binary nested under Game Mode (M3 stub).
+# Usage: neoos-emu-bridge --system <id> --rom <path> [--core <path>]
+set -euo pipefail
+
+SYSTEM=""
+ROM=""
+CORE=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --system) SYSTEM=$2; shift 2 ;;
+    --rom) ROM=$2; shift 2 ;;
+    --core) CORE=$2; shift 2 ;;
+    -h|--help)
+      echo "Usage: $0 --system <id> --rom <path> [--core <path>]"
+      exit 0
+      ;;
+    *) echo "unknown: $1" >&2; exit 2 ;;
+  esac
+done
+[[ -n "$SYSTEM" && -n "$ROM" ]] || { echo "system and rom required" >&2; exit 2; }
+[[ -e "$ROM" ]] || { echo "missing rom: $ROM" >&2; exit 1; }
+
+# Prefer RetroArch with system core map; fall back to nested-launch wrapper.
+RA="${NEOOS_RETROARCH:-}"
+if [[ -z "$RA" ]]; then
+  RA=$(command -v retroarch 2>/dev/null || true)
+fi
+if [[ -n "$RA" && -x "$RA" && -n "$CORE" ]]; then
+  exec /usr/bin/neoos-nested-launch -- "$RA" -L "$CORE" "$ROM"
+fi
+if [[ -n "$RA" && -x "$RA" ]]; then
+  exec /usr/bin/neoos-nested-launch -- "$RA" "$ROM"
+fi
+echo "neoos-emu-bridge: retroarch not installed (system=$SYSTEM)" >&2
+exit 1

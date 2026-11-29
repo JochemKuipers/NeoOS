@@ -67,7 +67,8 @@ public partial class MainViewModel : ViewModelBase
     partial void OnSelectedManufacturerChanged(Manufacturer? value)
     {
         Devices.Clear();
-        if (value is null) return;
+        if (value is null)
+            return;
         foreach (var d in value.Devices)
             Devices.Add(d);
         SelectedDevice = Devices.FirstOrDefault();
@@ -75,6 +76,7 @@ public partial class MainViewModel : ViewModelBase
     }
 
     partial void OnSelectedDeviceChanged(DeviceEntry? value) => UpdatePreview();
+
     partial void OnSelectedChannelChanged(string? value) => UpdatePreview();
 
     void UpdatePreview()
@@ -117,8 +119,12 @@ public partial class MainViewModel : ViewModelBase
             var uri = CatalogService.BuildDownloadUri(_catalog, SelectedChannel, SelectedDevice);
             var cacheDir = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "neoos-image-writer");
-            var dest = Path.Combine(cacheDir, CatalogService.BuildArtifactName(SelectedChannel, SelectedDevice));
+                "neoos-image-writer"
+            );
+            var dest = Path.Combine(
+                cacheDir,
+                CatalogService.BuildArtifactName(SelectedChannel, SelectedDevice)
+            );
 
             await _writer.DownloadAsync(uri, dest, progress, ct);
             Progress = 50;
@@ -151,6 +157,9 @@ public partial class MainViewModel : ViewModelBase
         && !string.IsNullOrEmpty(SelectedChannel);
 
     partial void OnIsBusyChanged(bool value) => WriteImageCommand.NotifyCanExecuteChanged();
-    partial void OnSelectedDiskChanged(RemovableDisk? value) => WriteImageCommand.NotifyCanExecuteChanged();
+
+    partial void OnSelectedDiskChanged(RemovableDisk? value) =>
+        WriteImageCommand.NotifyCanExecuteChanged();
+
     partial void OnConfirmEraseChanged(bool value) => WriteImageCommand.NotifyCanExecuteChanged();
 }

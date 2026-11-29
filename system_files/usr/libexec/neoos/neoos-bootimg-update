@@ -1,44 +1,81 @@
 #!/usr/bin/bash
-# Regenerate Android-style /KERNEL boot.img after a bootc/ostree deploy (ADR 0007).
-# OpenABL does not understand BLS/GRUB — stock bootc alone is not enough.
-#
-# Usage: neoos-bootimg-update [--dry-run]
+# Regenerate Android-style /KERNEL after a bootc/ostree deploy (ADR 0007).
 set -euo pipefail
 
 ESP="${NEOOS_ESP:-/boot}"
-KERNEL_OUT="$ESP/KERNEL"
-KERNEL_NEW="$ESP/.KERNEL.new"
-KERNEL_BAK="$ESP/KERNEL.BAK"
+# OpenABL reads /KERNEL from the FAT ESP; on-device that may be a separate mount.
+FAT_ESP="${NEOOS_FAT_ESP:-/boot/efi}"
+[[ -d "$FAT_ESP" ]] || FAT_ESP="$ESP"
+KERNEL_OUT="$FAT_ESP/KERNEL"
+KERNEL_NEW="$FAT_ESP/.KERNEL.new"
+KERNEL_BAK="$FAT_ESP/KERNEL.BAK"
+STAMP="$FAT_ESP/.neoos-bootimg.id"
+LIB="${NEOOS_LIB:-/usr/lib/neoos}"
 DRY=0
 [[ "${1:-}" == "--dry-run" ]] && DRY=1
 
 log() { echo "neoos-bootimg-update: $*"; }
 
-if [[ ! -d "$ESP" ]]; then
-  log "ESP not mounted at $ESP"
+# shellcheck source=/dev/null
+source "${LIB}/bootimg-args"
+
+if [[ ! -d "$FAT_ESP" ]]; then
+  log "ESP not mounted at $FAT_ESP"
   exit 1
 fi
 
-# ponytail: real mkbootimg + DTB packing lands with linux-neoos pin (M2 bring-up)
-BUILD_SCRIPT=/usr/libexec/neoos/mk-neoos-bootimg
-if [[ ! -x "$BUILD_SCRIPT" ]]; then
-  log "mk-neoos-bootimg not installed yet — stub only"
-  if [[ "$DRY" -eq 1 ]]; then
-    log "dry-run OK (would write $KERNEL_NEW → $KERNEL_OUT, keep $KERNEL_BAK)"
-    exit 0
-  fi
+BUILD=/usr/libexec/neoos/mk-neoos-bootimg
+if [[ ! -x "$BUILD" ]]; then
+  log "mk-neoos-bootimg missing"
+  exit 1
+fi
+
+BLS=$(neoos_default_bls_entry "${NEOOS_BOOT:-/boot}")
+if [[ -z "$BLS" || ! -f "$BLS" ]]; then
+  log "no BLS entry — nothing to sync"
+  [[ "$DRY" -eq 1 ]] && exit 0
+  exit 0
+fi
+
+LINUX_LINE=$(sed -n 's/^linux //p' "$BLS" | head -1)
+INITRD_LINE=$(sed -n 's/^initrd //p' "$BLS" | head -1)
+OPTIONS_LINE=$(sed -n 's/^options //p' "$BLS" | head -1)
+BOOT="${NEOOS_BOOT:-/boot}"
+KPATH="${BOOT}${LINUX_LINE#/boot}"
+IPATH="${BOOT}${INITRD_LINE#/boot}"
+DTB_DIR="${BOOT}/dtb/qcom"
+DTB_LIST="${LIB}/supported-dtbs"
+
+DTB_ARGS=()
+while read -r name; do
+  [[ -z "$name" || "$name" =~ ^# ]] && continue
+  name=${name%.dtb}
+  DTB_ARGS+=("${DTB_DIR}/${name}.dtb")
+done <"$DTB_LIST"
+
+if [[ ! -f "$KPATH" || ! -f "$IPATH" ]]; then
+  log "kernel/initrd missing ($KPATH / $IPATH)"
+  exit 1
+fi
+
+CONTENT_ID=$(neoos_bootimg_content_id "$KPATH" "$IPATH" "${DTB_ARGS[@]}")
+STAMP_ID=$(neoos_bootimg_id "$LINUX_LINE" "$INITRD_LINE" "$OPTIONS_LINE" "$DTB_LIST" "${LIB}/bootimg-args" "$CONTENT_ID")
+
+if [[ -f "$STAMP" && "$(cat "$STAMP")" == "$STAMP_ID" && -f "$KERNEL_OUT" ]]; then
+  log "/KERNEL already current"
   exit 0
 fi
 
 if [[ "$DRY" -eq 1 ]]; then
-  log "dry-run: would run $BUILD_SCRIPT → $KERNEL_NEW"
+  log "dry-run: would write $KERNEL_NEW → $KERNEL_OUT (bak $KERNEL_BAK)"
   exit 0
 fi
 
-"$BUILD_SCRIPT" "$KERNEL_NEW"
+"$BUILD" "$KERNEL_NEW" --kernel "$KPATH" --ramdisk "$IPATH" --dtb-dir "$DTB_DIR" --options "$OPTIONS_LINE"
 if [[ -f "$KERNEL_OUT" ]]; then
   cp -a "$KERNEL_OUT" "$KERNEL_BAK"
 fi
 mv -f "$KERNEL_NEW" "$KERNEL_OUT"
+printf '%s' "$STAMP_ID" >"$STAMP"
 sync
 log "updated $KERNEL_OUT (backup $KERNEL_BAK)"

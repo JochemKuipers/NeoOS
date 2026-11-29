@@ -27,4 +27,6 @@ Resolver: `lib/utils/scraper_field_resolve.dart`
 ## Status
 
 - Resolver + tests: done  
-- Full TGDB/SGDB clients + Metadata settings UI for per-field mix: next  
+- Clients: `lib/services/scrapers/{steamgriddb,thegamesdb}_client.dart` + `test_pure/scrapers_client_test.dart`  
+- Metadata settings UI for per-field mix + live API keys: next  
+- TGDB: request **project** API key before enabling scrape in CI/release builds

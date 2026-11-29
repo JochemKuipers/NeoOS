@@ -8,8 +8,8 @@ This is the **OS** out-of-box experience, not the NeoStation ROM/library
 | SteamOS / Deck | NeoOS |
 |---|---|
 | Welcome / language | Welcome + language |
-| Timezone | Timezone |
-| Wi‑Fi (+ wired) | Wi‑Fi; auto-continue if Ethernet already up |
+| Wi‑Fi (+ wired) | Wi‑Fi first; **auto-skip only if Ethernet** (not Wi‑Fi) |
+| Timezone | Timezone (geo-detect after network when possible) |
 | Steam account | **Local user password** (no shared default) |
 | System update | Optional OS update check (`bootc`/channel) |
 | Enter Game Mode | Enter NeoStation (then app SetupWizard if needed) |
@@ -24,9 +24,9 @@ flowchart TD
   gate -->|no| oobe[OsFirstbootWizard]
   oobe --> welcome[Welcome]
   welcome --> lang[Language]
-  lang --> tz[Timezone]
-  tz --> net[WiFi or Ethernet OK]
-  net --> pw[Set password]
+  lang --> net[WiFi or Ethernet OK]
+  net --> tz[Timezone geo-detect]
+  tz --> pw[Set password]
   pw --> upd[Updates optional]
   upd --> ts[Tailscale skip default]
   ts --> stor[Storage hint]
@@ -40,7 +40,8 @@ flowchart TD
 
 - Fullscreen Game Mode; reuse `WizardFrame` / language picker patterns.
 - Fully gamepad-navigable; B = back where safe; A = confirm.
-- OSK for Wi‑Fi and password fields.
+- OSK for Wi‑Fi, password, and timezone search: NeoStation **split/translucent**
+  fields (`NeoOskTextField` → system `neoos-osk` overlay).
 - Step dots; can resume mid-flow after reboot (state file).
 - Hide NeoOS OOBE entirely on non-NeoOS builds (`GetStatus.neoos != true`).
 
@@ -52,6 +53,7 @@ flowchart TD
 | `SetFirstbootStep` | persist resume step id |
 | `ApplyLocale` | `{ locale }` → `localectl` |
 | `ApplyTimezone` | `{ timezone }` → `timedatectl` |
+| `ListTimezones` / `DetectTimezone` | IANA list + geoIP guess after network |
 | `ListWifi` / `ConnectWifi` | NetworkManager |
 | `NetworkReady` | ethernet or wifi connected |
 | `SetUserPassword` | `{ password }` — never log the secret |

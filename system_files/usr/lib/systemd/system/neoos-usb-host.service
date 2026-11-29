@@ -1,0 +1,12 @@
+[Unit]
+Description=NeoOS USB-C host role (ADSP + usb_role)
+After=systemd-modules-load.service sysinit.target
+Before=multi-user.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/neoos/neoos-usb-host
+
+[Install]
+WantedBy=multi-user.target

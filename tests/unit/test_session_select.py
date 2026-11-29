@@ -1,4 +1,5 @@
 """Tests for neoos-session-select and frontend.conf."""
+
 from __future__ import annotations
 
 import os
@@ -9,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SESSION_BIN = ROOT / "system_files/usr/bin/neoos-session-select"
-FRONTEND_CONF = ROOT / "system_files/usr/share/gamescope-session-plus/sessions.d/neoos.conf"
+FRONTEND_CONF = ROOT / "system_files/usr/share/gamescope-session-plus/sessions.d/neoos"
 NESTED = ROOT / "system_files/usr/bin/neoos-nested-launch"
 
 
@@ -31,9 +32,7 @@ class TestSessionSelect(unittest.TestCase):
             env["XDG_CONFIG_HOME"] = str(Path(tmp) / ".config")
             env["XDG_RUNTIME_DIR"] = str(Path(tmp) / "run")
             Path(env["XDG_RUNTIME_DIR"]).mkdir()
-            out = subprocess.check_output(
-                [str(SESSION_BIN), "status"], env=env, text=True
-            )
+            out = subprocess.check_output([str(SESSION_BIN), "status"], env=env, text=True)
             self.assertIn("default=gamemode", out)
             self.assertIn("pending=none", out)
 
@@ -50,9 +49,7 @@ class TestSessionSelect(unittest.TestCase):
                 check=True,
                 capture_output=True,
             )
-            out = subprocess.check_output(
-                [str(SESSION_BIN), "status"], env=env, text=True
-            )
+            out = subprocess.check_output([str(SESSION_BIN), "status"], env=env, text=True)
             self.assertIn("default=desktop", out)
 
     def test_switch_writes_pending(self) -> None:

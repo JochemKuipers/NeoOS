@@ -1,0 +1,14 @@
+# Flutter 3.47.9 linux-arm64 builder (matches frontends/neostation/.fvmrc).
+# Used under docker --platform linux/arm64 (qemu on x86_64 hosts).
+FROM ubuntu:24.04
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl git unzip xz-utils zip clang cmake ninja-build pkg-config \
+    libgtk-3-dev liblzma-dev libstdc++-14-dev libsqlite3-dev \
+    libsecret-1-dev libjsoncpp-dev libasound2-dev libpulse-dev \
+    libopus-dev libvorbis-dev libflac-dev libogg-dev \
+    ca-certificates python3 \
+ && rm -rf /var/lib/apt/lists/*
+RUN git clone -b 3.47.9 --depth 1 https://github.com/flutter/flutter.git /opt/flutter
+ENV PATH="/opt/flutter/bin:/opt/flutter/bin/cache/dart-sdk/bin:${PATH}"
+WORKDIR /src

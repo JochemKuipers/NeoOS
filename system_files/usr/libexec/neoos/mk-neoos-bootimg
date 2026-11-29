@@ -1,0 +1,81 @@
+#!/usr/bin/bash
+# Pack OpenABL /KERNEL (Android boot.img header v0).
+# Usage:
+#   mk-neoos-bootimg <out> --kernel <Image|vmlinuz> --ramdisk <initrd> [--dtb-dir <dir>]
+#   mk-neoos-bootimg <out>   # on-device: read BLS under /boot
+set -euo pipefail
+
+OUT="${1:?usage: mk-neoos-bootimg <out> [--kernel … --ramdisk …]}"
+shift || true
+
+LIB="${NEOOS_LIB:-/usr/lib/neoos}"
+# shellcheck source=/dev/null
+source "${LIB}/bootimg-args"
+DTB_LIST="${NEOOS_DTB_LIST:-${LIB}/supported-dtbs}"
+MKBOOTIMG="${MKBOOTIMG:-mkbootimg}"
+DTB_DIR=""
+KERNEL=""
+RAMDISK=""
+OPTIONS=""
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --kernel) KERNEL=$2; shift 2 ;;
+    --ramdisk) RAMDISK=$2; shift 2 ;;
+    --dtb-dir) DTB_DIR=$2; shift 2 ;;
+    --options) OPTIONS=$2; shift 2 ;;
+    *) echo "unknown: $1" >&2; exit 2 ;;
+  esac
+done
+
+if [[ -z "$KERNEL" || -z "$RAMDISK" ]]; then
+  BOOT="${NEOOS_BOOT:-/boot}"
+  BLS=$(neoos_default_bls_entry "$BOOT")
+  [[ -n "$BLS" && -f "$BLS" ]] || { echo "mk-neoos-bootimg: no BLS under $BOOT" >&2; exit 1; }
+  LINUX_LINE=$(sed -n 's/^linux //p' "$BLS" | head -1)
+  INITRD_LINE=$(sed -n 's/^initrd //p' "$BLS" | head -1)
+  OPTIONS=$(sed -n 's/^options //p' "$BLS" | head -1)
+  KERNEL="${BOOT}${LINUX_LINE#/boot}"
+  RAMDISK="${BOOT}${INITRD_LINE#/boot}"
+  DTB_DIR="${DTB_DIR:-${BOOT}/dtb/qcom}"
+fi
+
+[[ -f "$KERNEL" && -f "$RAMDISK" && -r "$DTB_LIST" ]] || {
+  echo "mk-neoos-bootimg: missing kernel/ramdisk/dtb list" >&2
+  exit 1
+}
+DTB_DIR="${DTB_DIR:-$(dirname "$KERNEL")/dtb/qcom}"
+
+CMDLINE=$(neoos_bootimg_cmdline "${OPTIONS:-ostree=/ostree/boot.0/placeholder}") || {
+  echo "mk-neoos-bootimg: options need ostree=" >&2
+  exit 1
+}
+if [[ ${#CMDLINE} -gt $NEOOS_CMDLINE_MAX ]]; then
+  echo "mk-neoos-bootimg: cmdline ${#CMDLINE}B > ${NEOOS_CMDLINE_MAX}B" >&2
+  exit 1
+fi
+
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+
+gzip -c -n "$KERNEL" >"$WORK/kernel.gz"
+mapfile -t DTBS < <(grep -vE '^\s*(#|$)' "$DTB_LIST")
+DTB_PATHS=()
+for name in "${DTBS[@]}"; do
+  name=${name%.dtb}
+  dtb="${DTB_DIR}/${name}.dtb"
+  [[ -f "$dtb" ]] || { echo "mk-neoos-bootimg: missing $dtb" >&2; exit 1; }
+  cat "$dtb" >>"$WORK/kernel.gz"
+  DTB_PATHS+=("$dtb")
+done
+
+# shellcheck disable=SC2086
+"$MKBOOTIMG" \
+  --kernel "$WORK/kernel.gz" --ramdisk "$RAMDISK" \
+  $NEOOS_BOOTIMG_ARGS --os_patch_level "$(date '+%Y-%m')" \
+  --cmdline "$CMDLINE" \
+  -o "$OUT"
+
+CONTENT_ID=$(neoos_bootimg_content_id "$KERNEL" "$RAMDISK" "${DTB_PATHS[@]}")
+echo "$CONTENT_ID" >"${OUT}.content-id"
+echo "mk-neoos-bootimg: wrote $OUT ($(du -h "$OUT" | cut -f1))"

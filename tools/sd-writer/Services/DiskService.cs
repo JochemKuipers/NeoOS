@@ -20,7 +20,8 @@ public static class DiskService
     {
         var result = new List<RemovableDisk>();
         var block = "/sys/block";
-        if (!Directory.Exists(block)) return result;
+        if (!Directory.Exists(block))
+            return result;
 
         foreach (var dir in Directory.EnumerateDirectories(block))
         {
@@ -28,13 +29,18 @@ public static class DiskService
             if (name.StartsWith("loop") || name.StartsWith("ram") || name.StartsWith("zram"))
                 continue;
 
-            var removable = File.Exists(Path.Combine(dir, "removable"))
+            var removable =
+                File.Exists(Path.Combine(dir, "removable"))
                 && File.ReadAllText(Path.Combine(dir, "removable")).Trim() == "1";
-            if (!removable) continue;
+            if (!removable)
+                continue;
 
             long size = 0;
             var sizePath = Path.Combine(dir, "size");
-            if (File.Exists(sizePath) && long.TryParse(File.ReadAllText(sizePath).Trim(), out var sectors))
+            if (
+                File.Exists(sizePath)
+                && long.TryParse(File.ReadAllText(sizePath).Trim(), out var sectors)
+            )
                 size = sectors * 512;
 
             var model = "SD/USB";
@@ -42,12 +48,14 @@ public static class DiskService
             if (File.Exists(modelPath))
                 model = File.ReadAllText(modelPath).Trim();
 
-            result.Add(new RemovableDisk
-            {
-                Path = $"/dev/{name}",
-                Label = model,
-                SizeBytes = size,
-            });
+            result.Add(
+                new RemovableDisk
+                {
+                    Path = $"/dev/{name}",
+                    Label = model,
+                    SizeBytes = size,
+                }
+            );
         }
 
         return result;

@@ -1,0 +1,12 @@
+# NeoOS Python — warnings/findings fail the check (`ruff check`).
+target-version = "py311"
+line-length = 100
+
+[lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = [
+  "E501", # line length — formatter owns wrapping
+]
+
+[format]
+quote-style = "double"

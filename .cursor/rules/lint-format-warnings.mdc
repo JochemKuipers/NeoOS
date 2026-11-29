@@ -1,0 +1,28 @@
+---
+description: Always run language analyzers/linters/formatters; treat warnings as errors
+alwaysApply: true
+---
+
+# Lint, format, analyze — warnings are errors
+
+After writing or editing code, **format**, then **analyze/lint**, and **fix every warning** before considering the task done. Do not leave “harmless” warnings.
+
+## Required tools by language (NeoOS)
+
+| Language | Format | Analyze / lint (fatal warnings) |
+|---|---|---|
+| Rust | `cargo fmt` | `cargo clippy -- -D warnings` |
+| Dart / Flutter | `dart format` | `dart analyze --fatal-warnings` (or `flutter analyze --fatal-warnings`) |
+| C# / Avalonia | `dotnet csharpier format` (local tool) | `dotnet build` with `TreatWarningsAsErrors=true` |
+| Python | `ruff format` | `ruff check` (non-zero on findings) |
+| Shell | — | `bash -n` **and** `shellcheck -S warning` on scripts we touch |
+
+Prefer repo/`just lint` (or package-local check) when it exists. Use the package’s toolchain (e.g. `packages/neoos-osk`, `tools/sd-writer`, `frontends/neostation`).
+
+## Rules of engagement
+
+- **Warnings = errors**: rustc/clippy unused/dead_code, Dart analyzer warnings, CS####, Ruff findings — fix or delete; do not ignore to “ship later.”
+- **Narrow allows only**: `#[allow(...)]` / `// ignore:` only with a one-line reason, scoped to the smallest item. Never crate-wide `allow(warnings)`.
+- **Config over silence**: raise a Clippy threshold or enable a formatter in-repo instead of scattering ignores.
+- **Format before handoff**: match project formatter defaults; don’t reflow unrelated files.
+- **Touched code only**: don’t mass-fix unrelated legacy debt unless the user asked; still leave **your** changes warning-clean.

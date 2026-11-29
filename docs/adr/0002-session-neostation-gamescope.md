@@ -21,3 +21,4 @@ compositor session that can launch emulators and Windows titles and return.
 - Fork must register as gamescope client (avoid black screen), handle power menu, nested launches.
 - No AppImage/Flatpak as the session frontend.
 - Steam/Heroic are store clients only, never the shell.
+- Client protocol today is Xwayland; native Wayland port is **ADR 0011** (does not change this session layout).
