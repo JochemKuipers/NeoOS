@@ -23,6 +23,8 @@
         </StackPanel>
 
         <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,16,0,0">
+            <CheckBox IsChecked="{Binding ConfirmErase}"
+                      Content="I understand this erases the selected drive" />
             <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress}" Height="8" />
             <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Opacity="0.85" />
             <Button Content="Write image to drive"

@@ -1,0 +1,18 @@
+#!/usr/bin/bash
+# USB RNDIS/ECM gadget stub for lab SSH when Wi‑Fi is dead (Thorch-style).
+# Real configfs bring-up filled in during Odin 2 lab setup.
+set -euo pipefail
+
+case "${1:-}" in
+  start)
+    echo "neoos-usb-gadget: stub start (configure configfs on device bring-up)"
+    # Intended address example: 10.66.0.1/24 — see docs/dev/LAB_DEVICE.md
+    ;;
+  stop)
+    echo "neoos-usb-gadget: stub stop"
+    ;;
+  *)
+    echo "Usage: $0 start|stop" >&2
+    exit 2
+    ;;
+esac

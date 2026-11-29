@@ -61,6 +61,9 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     string downloadPreview = "";
 
+    [ObservableProperty]
+    bool confirmErase;
+
     partial void OnSelectedManufacturerChanged(Manufacturer? value)
     {
         Devices.Clear();
@@ -141,6 +144,7 @@ public partial class MainViewModel : ViewModelBase
 
     bool CanWrite() =>
         !IsBusy
+        && ConfirmErase
         && SelectedManufacturer is not null
         && SelectedDevice is not null
         && SelectedDisk is not null
@@ -148,4 +152,5 @@ public partial class MainViewModel : ViewModelBase
 
     partial void OnIsBusyChanged(bool value) => WriteImageCommand.NotifyCanExecuteChanged();
     partial void OnSelectedDiskChanged(RemovableDisk? value) => WriteImageCommand.NotifyCanExecuteChanged();
+    partial void OnConfirmEraseChanged(bool value) => WriteImageCommand.NotifyCanExecuteChanged();
 }

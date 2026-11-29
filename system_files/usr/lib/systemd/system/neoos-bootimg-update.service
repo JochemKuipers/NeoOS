@@ -1,0 +1,13 @@
+[Unit]
+Description=NeoOS Android KERNEL sync after ostree deploy
+Documentation=file:///usr/share/doc/neoos/adr/0007-bootimg-sync.md
+After=bootc-fetch-apply-updates.service ostree-finalize-staged.service
+# Soft deps — units may not exist on all images yet
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/neoos/neoos-bootimg-update
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

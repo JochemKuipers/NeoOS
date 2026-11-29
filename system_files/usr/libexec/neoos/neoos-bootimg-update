@@ -1,0 +1,44 @@
+#!/usr/bin/bash
+# Regenerate Android-style /KERNEL boot.img after a bootc/ostree deploy (ADR 0007).
+# OpenABL does not understand BLS/GRUB — stock bootc alone is not enough.
+#
+# Usage: neoos-bootimg-update [--dry-run]
+set -euo pipefail
+
+ESP="${NEOOS_ESP:-/boot}"
+KERNEL_OUT="$ESP/KERNEL"
+KERNEL_NEW="$ESP/.KERNEL.new"
+KERNEL_BAK="$ESP/KERNEL.BAK"
+DRY=0
+[[ "${1:-}" == "--dry-run" ]] && DRY=1
+
+log() { echo "neoos-bootimg-update: $*"; }
+
+if [[ ! -d "$ESP" ]]; then
+  log "ESP not mounted at $ESP"
+  exit 1
+fi
+
+# ponytail: real mkbootimg + DTB packing lands with linux-neoos pin (M2 bring-up)
+BUILD_SCRIPT=/usr/libexec/neoos/mk-neoos-bootimg
+if [[ ! -x "$BUILD_SCRIPT" ]]; then
+  log "mk-neoos-bootimg not installed yet — stub only"
+  if [[ "$DRY" -eq 1 ]]; then
+    log "dry-run OK (would write $KERNEL_NEW → $KERNEL_OUT, keep $KERNEL_BAK)"
+    exit 0
+  fi
+  exit 0
+fi
+
+if [[ "$DRY" -eq 1 ]]; then
+  log "dry-run: would run $BUILD_SCRIPT → $KERNEL_NEW"
+  exit 0
+fi
+
+"$BUILD_SCRIPT" "$KERNEL_NEW"
+if [[ -f "$KERNEL_OUT" ]]; then
+  cp -a "$KERNEL_OUT" "$KERNEL_BAK"
+fi
+mv -f "$KERNEL_NEW" "$KERNEL_OUT"
+sync
+log "updated $KERNEL_OUT (backup $KERNEL_BAK)"

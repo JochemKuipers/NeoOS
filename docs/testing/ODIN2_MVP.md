@@ -1,6 +1,7 @@
 # Odin 2 MVP hardware checklist
 
-**Device needed:** AYN Odin 2. Ask when M2 image is ready to flash.
+**Device needed:** AYN Odin 2. In-repo M2 stubs are ready; ask when you can
+flash OpenABL + SD and leave the device on LAN/Tailscale for lab SSH.
 
 1. Backup Android; OpenABL backup + flash (human).
 2. SD Writer → verify image → boot NeoOS.

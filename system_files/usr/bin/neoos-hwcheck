@@ -1,0 +1,40 @@
+#!/usr/bin/bash
+# One-shot hardware health for lab bring-up (Odin 2 / Thor).
+set -euo pipefail
+
+ok=0
+fail=0
+
+check() {
+  local name=$1
+  shift
+  if "$@" >/dev/null 2>&1; then
+    echo "OK   $name"
+    ok=$((ok + 1))
+  else
+    echo "FAIL $name"
+    fail=$((fail + 1))
+  fi
+}
+
+echo "=== neoos-hwcheck ==="
+check "kernel" uname -r
+check "drm" test -d /sys/class/drm
+check "input" test -d /sys/class/input
+check "NetworkManager" systemctl is-active NetworkManager
+check "PipeWire or pulse" bash -c 'pgrep -x pipewire >/dev/null || pgrep -x pulseaudio >/dev/null'
+check "neoos-host" command -v neoos-host
+check "neostation" command -v neostation
+check "gamescope" command -v gamescope
+
+# GPU node (Turnip / msm)
+if ls /dev/dri/card* >/dev/null 2>&1; then
+  echo "OK   dri cards present"
+  ok=$((ok + 1))
+else
+  echo "FAIL dri cards"
+  fail=$((fail + 1))
+fi
+
+echo "=== result: ok=$ok fail=$fail ==="
+[[ "$fail" -eq 0 ]]

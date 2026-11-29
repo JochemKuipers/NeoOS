@@ -1,0 +1,20 @@
+#!/usr/bin/bash
+# Collect a boot debug report for lab (optional each boot).
+set -euo pipefail
+
+OUT="${1:-/boot/neoos-debug-report.txt}"
+{
+  echo "=== NeoOS debug report $(date -u +%Y-%m-%dT%H:%M:%SZ) ==="
+  uname -a
+  echo "--- dmesg (tail) ---"
+  dmesg -T 2>/dev/null | tail -n 200 || true
+  echo "--- drm ---"
+  ls -l /sys/class/drm 2>/dev/null || true
+  echo "--- input ---"
+  ls /dev/input 2>/dev/null || true
+  echo "--- nmcli ---"
+  nmcli -t dev status 2>/dev/null || true
+  echo "--- neoos-hwcheck ---"
+  neoos-hwcheck 2>&1 || true
+} >"$OUT"
+echo "wrote $OUT"

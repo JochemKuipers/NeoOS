@@ -1,0 +1,19 @@
+#!/usr/bin/bash
+# Quick smoke: session pieces look alive (lab).
+set -euo pipefail
+
+echo "=== neoos-smoke ==="
+neoos-session-select status || true
+neoos-host GetStatus || true
+if pgrep -f 'neostation' >/dev/null 2>&1; then
+  echo "OK   neostation process"
+else
+  echo "WARN neostation not running"
+fi
+if systemctl --user is-active neoos-gamemode.service >/dev/null 2>&1; then
+  echo "OK   neoos-gamemode.service active"
+else
+  echo "WARN neoos-gamemode.service inactive"
+fi
+neoos-hwcheck || true
+echo "=== smoke done ==="

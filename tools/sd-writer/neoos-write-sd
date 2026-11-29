@@ -1,0 +1,67 @@
+#!/usr/bin/bash
+# CLI twin of NeoOS Image Writer (scripting / CI).
+# Usage: neoos-write-sd --manufacturer ayn --device odin2 --channel stable --disk /dev/sdX [--yes]
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+CATALOG="$ROOT/catalog/devices.json"
+MANUFACTURER=""
+DEVICE=""
+CHANNEL="stable"
+DISK=""
+YES=0
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --manufacturer) MANUFACTURER=$2; shift 2 ;;
+    --device) DEVICE=$2; shift 2 ;;
+    --channel) CHANNEL=$2; shift 2 ;;
+    --disk) DISK=$2; shift 2 ;;
+    --yes|-y) YES=1; shift ;;
+    -h|--help)
+      echo "Usage: $0 --manufacturer ayn --device odin2 --channel stable --disk /dev/sdX [--yes]"
+      exit 0
+      ;;
+    *) echo "Unknown: $1" >&2; exit 2 ;;
+  esac
+done
+
+[[ -n "$MANUFACTURER" && -n "$DEVICE" && -n "$DISK" ]] || {
+  echo "manufacturer, device, and disk required" >&2
+  exit 2
+}
+
+SLUG=$(python3 - "$CATALOG" "$MANUFACTURER" "$DEVICE" <<'PY'
+import json, sys
+cat, m_id, d_id = sys.argv[1], sys.argv[2], sys.argv[3]
+data = json.load(open(cat, encoding="utf-8"))
+for m in data["manufacturers"]:
+    if m["id"] != m_id:
+        continue
+    for d in m["devices"]:
+        if d["id"] == d_id:
+            print(d["image_slug"])
+            raise SystemExit(0)
+raise SystemExit(f"unknown device {m_id}/{d_id}")
+PY
+)
+
+BASE=$(python3 -c "import json; print(json.load(open('$CATALOG'))['release_base_url'].rstrip('/'))")
+NAME="NeoOS-${CHANNEL}-${SLUG}.img.xz"
+URL="${BASE}/latest/download/${NAME}"
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/neoos-image-writer"
+mkdir -p "$CACHE"
+DEST="$CACHE/$NAME"
+
+echo "Download $URL"
+curl -fL --progress-bar -o "$DEST" "$URL"
+
+if [[ "$YES" -ne 1 ]]; then
+  echo "About to write $DEST → $DISK (ERASES DISK). Type YES to continue:"
+  read -r ans
+  [[ "$ans" == "YES" ]] || exit 1
+fi
+
+echo "Writing…"
+xz -dc -- "$DEST" | dd of="$DISK" bs=4M status=progress conv=fsync
+echo "Done. Next: OpenABL backup/flash if needed, then boot Linux from SD."
