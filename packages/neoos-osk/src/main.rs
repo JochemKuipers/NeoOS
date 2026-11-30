@@ -10,6 +10,7 @@ mod pad;
 mod protocol;
 mod render;
 mod theme;
+mod touch;
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};

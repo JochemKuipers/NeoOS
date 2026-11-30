@@ -29,5 +29,11 @@
       "ABS_Z": "lt",
       "ABS_RZ": "rt"
     }
+  },
+  "touch": {
+    "match": {
+      "name_contains": "Synaptics"
+    },
+    "orientation": "right"
   }
 }

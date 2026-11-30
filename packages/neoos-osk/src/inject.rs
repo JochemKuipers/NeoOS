@@ -21,7 +21,34 @@ const KEY_6: u16 = 7;
 const KEY_7: u16 = 8;
 const KEY_8: u16 = 9;
 const KEY_9: u16 = 10;
+// Linux KEY_* are QWERTY-position codes, not alphabetical — do not derive
+// letters as KEY_A + (c - 'a').
+const KEY_Q: u16 = 16;
+const KEY_W: u16 = 17;
+const KEY_E: u16 = 18;
+const KEY_R: u16 = 19;
+const KEY_T: u16 = 20;
+const KEY_Y: u16 = 21;
+const KEY_U: u16 = 22;
+const KEY_I: u16 = 23;
+const KEY_O: u16 = 24;
+const KEY_P: u16 = 25;
 const KEY_A: u16 = 30;
+const KEY_S: u16 = 31;
+const KEY_D: u16 = 32;
+const KEY_F: u16 = 33;
+const KEY_G: u16 = 34;
+const KEY_H: u16 = 35;
+const KEY_J: u16 = 36;
+const KEY_K: u16 = 37;
+const KEY_L: u16 = 38;
+const KEY_Z: u16 = 44;
+const KEY_X: u16 = 45;
+const KEY_C: u16 = 46;
+const KEY_V: u16 = 47;
+const KEY_B: u16 = 48;
+const KEY_N: u16 = 49;
+const KEY_M: u16 = 50;
 const KEY_LEFTSHIFT: u16 = 42;
 const KEY_COMMA: u16 = 51;
 const KEY_DOT: u16 = 52;
@@ -246,7 +273,35 @@ unsafe fn ioctl_int(fd: i32, req: libc::c_ulong, arg: libc::c_int) -> Result<()>
 }
 
 const fn key_letter(c: char) -> u16 {
-    KEY_A + (c as u8 - b'a') as u16
+    match c {
+        'a' => KEY_A,
+        'b' => KEY_B,
+        'c' => KEY_C,
+        'd' => KEY_D,
+        'e' => KEY_E,
+        'f' => KEY_F,
+        'g' => KEY_G,
+        'h' => KEY_H,
+        'i' => KEY_I,
+        'j' => KEY_J,
+        'k' => KEY_K,
+        'l' => KEY_L,
+        'm' => KEY_M,
+        'n' => KEY_N,
+        'o' => KEY_O,
+        'p' => KEY_P,
+        'q' => KEY_Q,
+        'r' => KEY_R,
+        's' => KEY_S,
+        't' => KEY_T,
+        'u' => KEY_U,
+        'v' => KEY_V,
+        'w' => KEY_W,
+        'x' => KEY_X,
+        'y' => KEY_Y,
+        'z' => KEY_Z,
+        _ => KEY_A,
+    }
 }
 
 fn map_ascii(ch: char) -> Option<(u16, bool)> {

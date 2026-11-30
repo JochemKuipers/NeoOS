@@ -40,7 +40,7 @@ Lab opt-in `NEOOS_SHELL_WAYLAND=1` stays for re-tests only.
 |---|---|---|
 | **W0** | Spike | **Done.** Env path works; **GPU UI blocked** (no `wl_subcompositor`). Shell stays X11; findings in `NEOSTATION_WAYLAND_W0.md` |
 | **W1** | Session default | Blocked on gamescope/Flutter subsurface story; then prefer Wayland in session/wrapper |
-| **W2** | Input + OSK | Focused fields accept `gamescope_input_method` commits (drop uinput dependency for NeoStation typing); `NeoOskTextField` still only IPC show/hide |
+| **W2** | Input + OSK | Focused fields accept `gamescope_input_method` commits (drop uinput dependency for NeoStation typing); Game Mode `NeoOskHost` IPC show/hide for any `TextField` |
 | **W3** | Nested / polish | Nested emu/Windows launch still returns to NeoStation; orientation / scale quirks on Odin; retire Xwayland *requirement* for Game Mode (Xwayland may remain for Steam/Proton titles) |
 
 ### Non-goals (this ADR)

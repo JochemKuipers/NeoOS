@@ -43,8 +43,8 @@ See ADR 0008.
 ## On-screen keyboard
 
 System overlay: **`neoos-osk`** (Wayland layer-shell on `gamescope-0`,
-`gamescope_input_method` + uinput). NeoStation `NeoOskTextField` /
-`NeoOskShell` only IPC `show`/`hide` — no in-process Flutter board.
+`gamescope_input_method` + uinput). NeoStation `NeoOskShell` /
+`NeoOskHost` IPC `show`/`hide` for any focused field — no in-process Flutter board.
 See `docs/osk/phase0-findings.md` and `packages/neoos-osk/`.
 
 ## Wayland port (shell client)

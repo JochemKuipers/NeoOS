@@ -7,6 +7,7 @@ use crate::overlay::{Overlay, OverlayEvent};
 use crate::pad::{Pad, PadAction};
 use crate::render::{self, CellHit, Fonts};
 use crate::theme::{Geom, Theme};
+use crate::touch::{Touch, TouchAction};
 use anyhow::{Context, Result};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -28,6 +29,7 @@ pub struct Daemon {
     geom: Geom,
     inject: Option<Injector>,
     pad: Option<Pad>,
+    touch: Option<Touch>,
     ipc: IpcServer,
     visible: bool,
     layer: LayerId,
@@ -84,6 +86,16 @@ impl Daemon {
                 None
             }
         };
+        let touch = match Touch::open(geom.screen_w, geom.screen_h) {
+            Ok(t) => {
+                eprintln!("neoos-osk: touch ready {}", t.path().display());
+                Some(t)
+            }
+            Err(e) => {
+                eprintln!("neoos-osk: touch unavailable: {e:#}");
+                None
+            }
+        };
         Ok(Self {
             cfg,
             layout,
@@ -93,6 +105,7 @@ impl Daemon {
             geom,
             inject,
             pad,
+            touch,
             ipc,
             visible: false,
             layer: LayerId::Letters,
@@ -127,6 +140,7 @@ impl Daemon {
             self.pump_ipc()?;
             if self.visible {
                 self.pump_pad()?;
+                self.pump_touch()?;
                 self.pump_overlay()?;
                 self.tick_hold()?;
                 self.tick_echo()?;
@@ -206,6 +220,22 @@ impl Daemon {
         let actions = pad.poll()?;
         for a in actions {
             self.on_pad(a)?;
+        }
+        Ok(())
+    }
+
+    fn pump_touch(&mut self) -> Result<()> {
+        let actions = {
+            let Some(touch) = self.touch.as_mut() else {
+                return Ok(());
+            };
+            touch.poll(&self.board_cells, &self.geom)?
+        };
+        for a in actions {
+            match a {
+                TouchAction::Down { x, y } => self.on_pointer(x, y, true)?,
+                TouchAction::Up { x, y } => self.on_pointer(x, y, false)?,
+            }
         }
         Ok(())
     }
@@ -293,34 +323,37 @@ impl Daemon {
     fn pump_overlay(&mut self) -> Result<()> {
         for ev in self.overlay.poll()? {
             match ev {
-                OverlayEvent::Button { x, y, pressed } => {
-                    if let Some(cell) = render::hit_test(&self.board_cells, x, y) {
-                        let id = cell.id.clone();
-                        let side = cell.side;
-                        let row = cell.row;
-                        let col = cell.col;
-                        if pressed {
-                            self.gamepad_badges = false;
-                            if let Some(alts) = self.alts.as_ref() {
-                                if alts.options.iter().any(|o| o == &id) {
-                                    self.alts = None;
-                                    self.commit_text(&id)?;
-                                    self.redraw()?;
-                                    continue;
-                                }
-                            }
-                            self.focus = Focus { side, row, col };
-                            self.hold_started = Some(Instant::now());
-                            self.hold_id = Some(id.clone());
-                            self.activate_id(&id)?;
-                        } else {
-                            self.hold_started = None;
-                            self.hold_id = None;
-                        }
-                    }
-                }
+                OverlayEvent::Button { x, y, pressed } => self.on_pointer(x, y, pressed)?,
                 OverlayEvent::Motion => {}
             }
+        }
+        Ok(())
+    }
+
+    fn on_pointer(&mut self, x: f32, y: f32, pressed: bool) -> Result<()> {
+        let Some(cell) = render::hit_test(&self.board_cells, x, y) else {
+            return Ok(());
+        };
+        let id = cell.id.clone();
+        let side = cell.side;
+        let row = cell.row;
+        let col = cell.col;
+        if pressed {
+            self.gamepad_badges = false;
+            if let Some(alts) = self.alts.as_ref()
+                && alts.options.iter().any(|o| o == &id)
+            {
+                self.alts = None;
+                self.commit_text(&id)?;
+                return self.redraw();
+            }
+            self.focus = Focus { side, row, col };
+            self.hold_started = Some(Instant::now());
+            self.hold_id = Some(id.clone());
+            self.activate_id(&id)?;
+        } else {
+            self.hold_started = None;
+            self.hold_id = None;
         }
         Ok(())
     }
@@ -379,6 +412,10 @@ impl Daemon {
         if let Some(pad) = self.pad.as_mut() {
             let _ = pad.grab();
         }
+        // Grab panel only while visible: pod hits → OSK, elsewhere → uinput pass.
+        if let Some(touch) = self.touch.as_mut() {
+            let _ = touch.grab();
+        }
         // IME after pods: avoid gamescope crash on cold bind (lab).
         if !self.overlay.ime_available() {
             let _ = self.overlay.try_enable_ime();
@@ -400,6 +437,9 @@ impl Daemon {
         self.overlay.hide_all()?;
         if let Some(pad) = self.pad.as_mut() {
             pad.ungrab();
+        }
+        if let Some(touch) = self.touch.as_mut() {
+            touch.ungrab();
         }
         Ok(())
     }
@@ -473,8 +513,7 @@ impl Daemon {
         let mut col = self.focus.col as i32 + dcol;
         let mut side = self.focus.side;
 
-        // Horizontal wrap across pods (and around the outer edges):
-        // left← → right edge of left; right→ → left edge of left.
+        // Horizontal wrap across pods (and around the outer edges).
         if col < 0 {
             match side {
                 Side::Right => {
@@ -505,8 +544,19 @@ impl Daemon {
                 }
             }
         }
-        row = row.clamp(0, rows - 1);
+
         let keys = self.layout.keys_for(layer, side)?;
+        let rows = keys.len() as i32;
+        // Vertical wrap within the current pod.
+        if drow != 0 && rows > 0 {
+            if row < 0 {
+                row = rows - 1;
+            } else if row >= rows {
+                row = 0;
+            }
+        } else {
+            row = row.clamp(0, (rows - 1).max(0));
+        }
         col = col.clamp(0, max_col(&keys, row as usize) as i32);
         self.focus = Focus {
             side,
@@ -609,13 +659,15 @@ impl Daemon {
         Ok(())
     }
 
-    /// Prefer gamescope_input_method (Unicode); fall back to uinput keycodes.
+    /// Prefer uinput keycodes — NeoStation is still Xwayland and does not
+    /// consume gamescope_input_method commits (IME "succeeds" with no text).
+    /// Fall back to IME for future native Wayland clients when uinput is absent.
     fn type_text(&mut self, text: &str) -> Result<()> {
-        if self.overlay.ime_commit_string(text)? {
-            return Ok(());
-        }
         if let Some(inj) = self.inject.as_ref() {
             inj.type_ascii(text)?;
+            return Ok(());
+        }
+        if self.overlay.ime_commit_string(text)? {
             return Ok(());
         }
         anyhow::bail!("no inject path (IME + uinput unavailable)")
@@ -623,43 +675,33 @@ impl Daemon {
 
     fn do_backspace(&mut self) -> Result<()> {
         use crate::protocol::gamescope_input_method::gamescope_input_method::Action;
-        if self.overlay.ime_action(Action::DeleteLeft)? {
-            return Ok(());
-        }
         if let Some(inj) = self.inject.as_ref() {
             return inj.backspace();
         }
+        let _ = self.overlay.ime_action(Action::DeleteLeft)?;
         Ok(())
     }
 
     fn do_enter(&mut self) -> Result<()> {
         use crate::protocol::gamescope_input_method::gamescope_input_method::Action;
-        if self.overlay.ime_action(Action::Submit)? {
-            return Ok(());
-        }
         if let Some(inj) = self.inject.as_ref() {
             return inj.enter();
         }
+        let _ = self.overlay.ime_action(Action::Submit)?;
         Ok(())
     }
 
     fn do_action_move(&mut self, dir: i32) -> Result<()> {
         use crate::protocol::gamescope_input_method::gamescope_input_method::Action;
+        if let Some(inj) = self.inject.as_ref() {
+            return if dir < 0 { inj.left() } else { inj.right() };
+        }
         let action = if dir < 0 {
             Action::MoveLeft
         } else {
             Action::MoveRight
         };
-        if self.overlay.ime_action(action)? {
-            return Ok(());
-        }
-        if let Some(inj) = self.inject.as_ref() {
-            if dir < 0 {
-                inj.left()?;
-            } else {
-                inj.right()?;
-            }
-        }
+        let _ = self.overlay.ime_action(action)?;
         Ok(())
     }
 }

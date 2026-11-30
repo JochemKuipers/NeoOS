@@ -41,7 +41,7 @@ flowchart TD
 - Fullscreen Game Mode; reuse `WizardFrame` / language picker patterns.
 - Fully gamepad-navigable; B = back where safe; A = confirm.
 - OSK for Wi‑Fi, password, and timezone search: NeoStation **split/translucent**
-  fields (`NeoOskTextField` → system `neoos-osk` overlay).
+  fields (any focused `TextField` → system `neoos-osk` via Game Mode FocusManager).
 - Step dots; can resume mid-flow after reboot (state file).
 - Hide NeoOS OOBE entirely on non-NeoOS builds (`GetStatus.neoos != true`).
 

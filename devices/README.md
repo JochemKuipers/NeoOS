@@ -15,6 +15,9 @@ Each device directory has at least:
 - Optional `gamepad.evdev_face` / `gamepad.linux_joydev_face` — face-button map for
   `neoos-osk` and NeoStation (Odin/Thor use Nintendo labels: A=`BTN_EAST`, B=`BTN_SOUTH`).
 - Optional `gamepad.evdev_triggers` — analog axes → `lt`/`rt` (Odin has no `BTN_TL2`/`BTN_TR2`).
+- Optional `touch` — panel match + `orientation` (`right` = gamescope `--force-orientation right`).
+  While OSK is visible the panel is grabbed: pod hits type, elsewhere is re-injected
+  so NeoStation stays touchable.
   Active profile is installed as `/etc/neoos/device.json` on the image.
 - `README.md` — human notes
 

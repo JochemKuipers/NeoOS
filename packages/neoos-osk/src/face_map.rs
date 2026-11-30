@@ -110,7 +110,7 @@ impl FaceMap {
     }
 }
 
-fn candidate_paths() -> Vec<PathBuf> {
+pub fn candidate_paths() -> Vec<PathBuf> {
     let mut out = Vec::new();
     if let Ok(p) = std::env::var("NEOOS_DEVICE_JSON") {
         out.push(PathBuf::from(p));
