@@ -3,7 +3,8 @@
 # ponytail: drop once neoos-neostation is in the flashed container image.
 set -euo pipefail
 OVL=/ostree/deploy/default/var/tmp/bootc-usr-ovl
-[[ -d $OVL/upper && -d $OVL/work ]] || exit 0
+# Create upper/work so lab live deploys survive reboot (was a silent no-op).
+mkdir -p "$OVL/upper" "$OVL/work"
 if findmnt -no FSTYPE /usr 2>/dev/null | grep -qi overlay; then
   exit 0
 fi
