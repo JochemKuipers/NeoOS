@@ -71,6 +71,29 @@ sudo tools/image/finalize-neoos-image.sh out/bootc-image/image/disk.raw
 sudo tools/sd-writer/neoos-write-sd --image out/bootc-image/image/disk.raw --disk /dev/sdX --yes
 ```
 
+## Finalize deps (Debian/Kirby)
+
+```bash
+sudo apt-get install -y fdisk dosfstools cpio mkbootimg kpartx
+```
+
+Then:
+
+```bash
+sudo tools/image/finalize-neoos-image.sh out/bootc-image/image/disk.raw
+# ensure /KERNEL (finalize calls make-bootimg; re-run if cpio/mkbootimg were missing)
+sudo tools/image/make-bootimg.sh out/bootc-image/image/disk.raw
+```
+
+Lab note (2026-11-30): Kirby produced `localhost/neoos:dev`, then a 10 GiB
+`disk.raw` with MBR + labeled ESP `NEOOS` + staged `/KERNEL` (~85 MiB).
+
+## Roadblock after disk.raw
+
+Flashing to a physical SD and **OpenABL** (`abl_a` / `abl_b`) is human-gated
+(brick risk). Agent stops here unless you confirm the target disk and OpenABL
+step in-session. See [`docs/install/OPENABL.md`](../install/OPENABL.md).
+
 ## Notes
 
 - `--rootfs ext4` is currently more robust than btrfs in some loopback setups.
