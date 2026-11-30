@@ -24,13 +24,14 @@ Catalog: `tools/sd-writer/catalog/devices.json` (mirrors the devices tree).
 
 | Host | Status |
 |---|---|
-| Linux | MVP (enumerate `/sys/block` removable, `xz\|dd` write) |
+| Linux | Enumerate `/sys/block` (removable=1 or USB-attached); `xz\|dd` write with pkexec/sudo escalate |
 | Windows / macOS | Planned (same GUI; platform disk APIs) |
 
 CLI `neoos-write-sd` reuses the same catalog/download for scripting.
 
 ## Safety
 
-- Removable disks only
+- Removable / USB-attached whole disks only (no `loop`/`dm`/`md`, no partitions)
 - Explicit confirmation before write (UI busy state + status)
+- Privilege escalate only after an unprivileged write hits EACCES
 - OpenABL brick warnings in post-write status and [`OPENABL.md`](OPENABL.md)
