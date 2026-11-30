@@ -25,7 +25,9 @@ check "NetworkManager" systemctl is-active NetworkManager
 check "PipeWire or pulse" bash -c 'pgrep -x pipewire >/dev/null || pgrep -x pulseaudio >/dev/null'
 check "neoos-host" command -v neoos-host
 check "neostation" command -v neostation
+check "neostation bundle" test -x /usr/lib/neostation/neostation
 check "gamescope" command -v gamescope
+check "neoos-osk" command -v neoos-osk
 
 # GPU node (Turnip / msm)
 if ls /dev/dri/card* >/dev/null 2>&1; then
@@ -34,6 +36,33 @@ if ls /dev/dri/card* >/dev/null 2>&1; then
 else
   echo "FAIL dri cards"
   fail=$((fail + 1))
+fi
+
+# Secrets for NeoStation CredentialStore (libsecret)
+if command -v busctl >/dev/null 2>&1; then
+  export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+  if busctl --user status org.freedesktop.secrets >/dev/null 2>&1 \
+    || busctl --user list 2>/dev/null | grep -q org.freedesktop.secrets; then
+    echo "OK   org.freedesktop.secrets"
+    ok=$((ok + 1))
+  else
+    echo "FAIL org.freedesktop.secrets (install/start gnome-keyring)"
+    fail=$((fail + 1))
+  fi
+else
+  echo "WARN busctl missing — skip secrets check"
+fi
+
+# Game Mode user unit when a user session exists
+if [[ -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus" ]]; then
+  export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+  export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=${XDG_RUNTIME_DIR}/bus}"
+  if systemctl --user is-active neoos-gamemode.service >/dev/null 2>&1; then
+    echo "OK   neoos-gamemode.service"
+    ok=$((ok + 1))
+  else
+    echo "WARN neoos-gamemode.service inactive"
+  fi
 fi
 
 echo "=== result: ok=$ok fail=$fail ==="

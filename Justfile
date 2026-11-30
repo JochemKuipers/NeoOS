@@ -30,12 +30,29 @@ stage-neostation-bundle:
     set -euo pipefail
     src=out/neostation/bundle
     dst=packages/neostation/bundle
-    test -x "$src/neostation" || { echo "missing $src — run just build-neostation-arm" >&2; exit 1; }
+    test -x "$src/neostation" || { echo "missing $src — run just build-neostation-arm or just pull-neostation-kirby" >&2; exit 1; }
     rm -rf "$dst"
     mkdir -p "$(dirname "$dst")"
     cp -a "$src" "$dst"
     echo "staged $dst ($(du -sh "$dst" | cut -f1))"
 
+# Native Flutter linux-arm64 on Kirby lab tablet (see docs/dev/AARCH64_BUILDER.md)
+kirby := env("NEOOS_KIRBY", "jochem@192.168.7.2")
+
+pull-neostation-kirby:
+    #!/usr/bin/bash
+    set -euo pipefail
+    rsync -az --delete --exclude .dart_tool/ --exclude build/ --exclude .git/ \
+      frontends/neostation/ {{kirby}}:~/build/neostation/
+    ssh {{kirby}} 'export PATH="$HOME/flutter/bin:$PATH"
+      mkdir -p ~/build/neostation
+      cd ~/build/neostation && flutter pub get && flutter build linux --release
+      tar -C build/linux/arm64/release -czf /tmp/neostation-arm64-bundle.tgz bundle'
+    scp {{kirby}}:/tmp/neostation-arm64-bundle.tgz /tmp/neostation-arm64-bundle.tgz
+    rm -rf out/neostation && mkdir -p out/neostation
+    tar -C out/neostation -xzf /tmp/neostation-arm64-bundle.tgz
+    just stage-neostation-bundle
+    echo "bundle ready under packages/neostation/bundle"
 # Build bootc container (docker buildx + qemu on amd64 — keep slim; Plasma = NEOOS_DESKTOP=1)
 build-image: stage-neostation-bundle
     docker buildx build --platform linux/arm64 --load -t localhost/neoos:dev -f Containerfile .

@@ -1,7 +1,32 @@
 # Native aarch64 image builder
 
 For NeoOS disk images, use a native ARM64 builder (Y700/DroidSpaces, Graviton,
-Ampere, etc.) to avoid qemu and host namespace mismatches.
+Ampere, Kirby Lenovo Debian tablet, etc.) to avoid qemu and host namespace mismatches.
+
+## Lab: Kirby (`192.168.7.2`)
+
+Lenovo Debian aarch64 tablet used as the **Flutter linux-arm64** builder for
+NeoStation (Flutter 3.50+ under `~/flutter`). Typical flow from the NeoOS
+dev machine:
+
+```bash
+rsync -az --delete --exclude .dart_tool/ --exclude build/ --exclude .git/ \
+  frontends/neostation/ jochem@192.168.7.2:~/build/neostation/
+ssh jochem@192.168.7.2 'export PATH="$HOME/flutter/bin:$PATH"
+  cd ~/build/neostation && flutter build linux --release
+  tar -C build/linux/arm64/release -czf /tmp/neostation-arm64-bundle.tgz bundle'
+scp jochem@192.168.7.2:/tmp/neostation-arm64-bundle.tgz /tmp/
+# stage for Containerfile
+mkdir -p out/neostation packages/neostation
+tar -C out/neostation -xzf /tmp/neostation-arm64-bundle.tgz
+rm -rf packages/neostation/bundle && cp -a out/neostation/bundle packages/neostation/bundle
+# deploy to Odin lab device
+scp /tmp/neostation-arm64-bundle.tgz root@192.168.2.38:/tmp/
+ssh root@192.168.2.38 'tar -C /usr/lib/neostation --strip-components=1 -xzf /tmp/neostation-arm64-bundle.tgz'
+```
+
+Image/`podman` builds can also run on Kirby when disk and podman are set up;
+prefer that over qemu on x86.
 
 ## Why
 
@@ -11,9 +36,9 @@ On x86 hosts, qemu + nested container tooling hits slowdowns and occasional
 ## Prereqs
 
 - ARM64 Linux environment with:
-  - `podman`
-  - `qemu-user-static` (for target-arch tooling checks)
-  - enough free disk (>= 30 GiB suggested)
+  - `podman` (for bootc / disk.raw)
+  - Flutter SDK (for NeoStation linux-arm64 bundle)
+  - enough free disk (>= 30 GiB suggested for images; ~2 GiB for Flutter builds)
 - Repo checkout with submodules
 
 ## Build steps
