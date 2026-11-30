@@ -49,18 +49,24 @@ See `docs/osk/phase0-findings.md` and `packages/neoos-osk/`.
 
 ## Wayland port (shell client)
 
-**Today:** NeoStation Game Mode is X11 on gamescope Xwayland (`DISPLAY=:0`).
+**Today (shipping):** NeoStation Game Mode is **X11** on gamescope Xwayland
+(`DISPLAY=:0`). OSK / overlays stay **Wayland** on `gamescope-0`. That mix is
+intentional — no rush to put the shell on Wayland.
 
-**Plan:** native Wayland client on `gamescope-0` — see **ADR 0011**.
+**W0:** Flutter needs `wl_subcompositor`; fixed upstream in gamescope
+[#2307](https://github.com/ValveSoftware/gamescope/pull/2307), not in stable
+yet. Parked checklist:
+[`NEOSTATION_WAYLAND_W0.md`](NEOSTATION_WAYLAND_W0.md#periodic-check-parked).
+ADR **0011**.
 
 | Phase | Summary |
 |---|---|
-| W0 | Spike: Flutter window on `WAYLAND_DISPLAY=gamescope-0` |
-| W1 | Session default Wayland for `--game-mode` |
+| W0 | Spike done — wait for stable gamescope with #2307 |
+| W1 | Optional shell Wayland default after that bump |
 | W2 | OSK via `gamescope_input_method` (no uinput for shell fields) |
 | W3 | Nested launch + Odin quirks; Xwayland not required for the shell |
 
-Until W1, keep shipping the X11 embedder; do not block M2 image work on W0–W3.
+Do not block M2 on W1–W3.
 
 ## Firstboot (OS OOBE)
 

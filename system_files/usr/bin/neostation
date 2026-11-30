@@ -2,4 +2,16 @@
 # NeoStation Game Mode entry (Flutter linux-arm64 bundle).
 # Bundle lives at /usr/lib/neostation/ (neoos-neostation / Containerfile COPY).
 set -euo pipefail
+
+# ADR 0011: shell stays X11/Xwayland on purpose; OSK/overlays stay Wayland.
+# Revisit after stable gamescope ships #2307 (wl_subcompositor) — see
+# docs/fork/NEOSTATION_WAYLAND_W0.md (periodic check).
+# Lab-only opt-in (black UI on current gamescope):
+#   NEOOS_SHELL_WAYLAND=1 neostation --game-mode
+if [[ "${NEOOS_SHELL_WAYLAND:-0}" == "1" || "${NEOOS_SHELL_WAYLAND:-}" == "true" ]]; then
+  export WAYLAND_DISPLAY="${GAMESCOPE_WAYLAND_DISPLAY:-gamescope-0}"
+  export GDK_BACKEND=wayland
+  unset DISPLAY || true
+fi
+
 exec /usr/lib/neostation/neostation "$@"

@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Accepted (W0 done — X11 shell is intentional until stable gamescope has #2307)
 
 ## Context
 
@@ -13,22 +13,33 @@ to NeoStation still relies on uinput (or IME only once NeoStation speaks
 text-input).
 
 Flutter Linux embeds X11 by default (`linux/runner` links X11). gamescope
-advertises a full Wayland server (`wl_compositor`, `xdg_wm_base`, seat,
-touch). Running the shell as a native Wayland client removes the Xwayland
-hop, aligns with `neoos-osk`, and is the long-term Game Mode shape.
+advertises a Wayland server (`wl_compositor`, `xdg_wm_base`, seat, touch)
+but **not** `wl_subcompositor` on our current package. Flutter 3.50’s Wayland
+GL path requires subsurfaces → black NeoStation window on `gamescope-0`.
+Same missing global as [gamescope#2194](https://github.com/ValveSoftware/gamescope/issues/2194);
+fixed upstream in [PR #2307](https://github.com/ValveSoftware/gamescope/pull/2307)
+(merged, not yet in `3.16.31` / `3.17.0`). See
+[`docs/fork/NEOSTATION_WAYLAND_W0.md`](../fork/NEOSTATION_WAYLAND_W0.md).
 
 ## Decision
 
-Port NeoStation `--game-mode` to **Wayland on `gamescope-0`** as the NeoOS
-session client. Keep X11/Xwayland as a lab fallback until the Wayland path
-is default on Odin 2.
+Keep NeoStation `--game-mode` on **X11/Xwayland** as the shipping client.
+OSK / overlays stay Wayland-native on `gamescope-0` — that split is enough;
+there is no product need to rush the shell onto Wayland.
+
+**Wait for stable** gamescope that includes
+[#2307](https://github.com/ValveSoftware/gamescope/pull/2307)
+(`wlr_subcompositor`). Do not fork gamescope or use Flutter software
+rendering for Game Mode. Periodic revisit checklist:
+[`NEOSTATION_WAYLAND_W0.md`](../fork/NEOSTATION_WAYLAND_W0.md#periodic-check-parked).
+Lab opt-in `NEOOS_SHELL_WAYLAND=1` stays for re-tests only.
 
 ### Phases
 
 | Phase | Goal | Exit criteria |
 |---|---|---|
-| **W0** | Spike | Flutter linux-arm64 window on `WAYLAND_DISPLAY=gamescope-0` (xdg-shell); visible above black; touch + pad reach UI; no X11 `DISPLAY` required for Game Mode |
-| **W1** | Session default | `sessions.d/neoos` / runner prefer Wayland; document env (`WAYLAND_DISPLAY=gamescope-0`, unset or ignore `DISPLAY` for shell); CI/lab build flags |
+| **W0** | Spike | **Done.** Env path works; **GPU UI blocked** (no `wl_subcompositor`). Shell stays X11; findings in `NEOSTATION_WAYLAND_W0.md` |
+| **W1** | Session default | Blocked on gamescope/Flutter subsurface story; then prefer Wayland in session/wrapper |
 | **W2** | Input + OSK | Focused fields accept `gamescope_input_method` commits (drop uinput dependency for NeoStation typing); `NeoOskTextField` still only IPC show/hide |
 | **W3** | Nested / polish | Nested emu/Windows launch still returns to NeoStation; orientation / scale quirks on Odin; retire Xwayland *requirement* for Game Mode (Xwayland may remain for Steam/Proton titles) |
 
