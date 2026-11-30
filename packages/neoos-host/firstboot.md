@@ -18,8 +18,11 @@ Resume state: `/var/lib/neoos/firstboot-state.json`
 ## Security
 
 - No default password in public images.
+- Appliance login user is **`neoos`** (created locked at image bake; OOBE
+  `SetUserPassword` unlocks via `chpasswd`). Override with `NEOOS_USER`.
 - `CompleteFirstboot` fails unless `password_set` was recorded in state.
 - Remote stays off; Tailscale only if user opts in during step 7.
+- Lab images may also have `neoos-lab` for SSH keys; that is separate from OOBE.
 
 ## Docs
 

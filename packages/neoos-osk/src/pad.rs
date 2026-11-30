@@ -1,5 +1,7 @@
-//! Odin gamepad via evdev (grab while OSK visible).
+//! Device gamepad via evdev (grab while OSK visible).
+//! Face A/B/X/Y come from `devices/.../device.json` → [`crate::face_map::FaceMap`].
 
+use crate::face_map::FaceMap;
 use anyhow::{Context, Result};
 use evdev::{AbsoluteAxisCode, Device, EventSummary, KeyCode};
 use std::path::{Path, PathBuf};
@@ -28,22 +30,28 @@ pub enum PadAction {
 pub struct Pad {
     device: Device,
     path: PathBuf,
+    face: FaceMap,
     grabbed: bool,
     last_repeat: Instant,
     held_dir: Option<PadAction>,
+    /// Analog LT/RT last pressed (edge-fire once per pull).
+    trigger_down: [bool; 2],
 }
 
 impl Pad {
     pub fn open_odin() -> Result<Self> {
+        let face = FaceMap::load();
         let path = find_odin_pad().context("find AYN Odin2 Gamepad")?;
         let device = Device::open(&path).with_context(|| format!("open {}", path.display()))?;
         device.set_nonblocking(true).context("pad O_NONBLOCK")?;
         Ok(Self {
             device,
             path,
+            face,
             grabbed: false,
             last_repeat: Instant::now(),
             held_dir: None,
+            trigger_down: [false, false],
         })
     }
 
@@ -82,7 +90,7 @@ impl Pad {
             match ev.destructure() {
                 EventSummary::Key(_, key, value) => {
                     let pressed = value != 0;
-                    if let Some(a) = map_key(key) {
+                    if let Some(a) = self.map_key(key) {
                         if matches!(
                             a,
                             PadAction::DpadUp
@@ -103,7 +111,15 @@ impl Pad {
                     }
                 }
                 EventSummary::AbsoluteAxis(_, axis, value) => {
-                    if axis == AbsoluteAxisCode::ABS_HAT0Y {
+                    if let Some(a) = self.face.trigger_for(axis) {
+                        let idx = usize::from(a == PadAction::Rt);
+                        // Odin ABS_Z/RZ: 0..~1552. Fire once above ~25%.
+                        let pressed = value >= TRIGGER_PRESS;
+                        if pressed && !self.trigger_down[idx] {
+                            out.push(a);
+                        }
+                        self.trigger_down[idx] = pressed;
+                    } else if axis == AbsoluteAxisCode::ABS_HAT0Y {
                         match value {
                             -1 => {
                                 self.held_dir = Some(PadAction::DpadUp);
@@ -166,6 +182,26 @@ impl Pad {
         }
         out
     }
+
+    fn map_key(&self, key: KeyCode) -> Option<PadAction> {
+        if let Some(a) = self.face.action_for(key) {
+            return Some(a);
+        }
+        match key {
+            KeyCode::BTN_TL => Some(PadAction::Lb),
+            KeyCode::BTN_TR => Some(PadAction::Rb),
+            KeyCode::BTN_TL2 => Some(PadAction::Lt),
+            KeyCode::BTN_TR2 => Some(PadAction::Rt),
+            KeyCode::BTN_START => Some(PadAction::Start),
+            KeyCode::BTN_SELECT => Some(PadAction::Select),
+            KeyCode::BTN_MODE => Some(PadAction::View),
+            KeyCode::BTN_DPAD_UP => Some(PadAction::DpadUp),
+            KeyCode::BTN_DPAD_DOWN => Some(PadAction::DpadDown),
+            KeyCode::BTN_DPAD_LEFT => Some(PadAction::DpadLeft),
+            KeyCode::BTN_DPAD_RIGHT => Some(PadAction::DpadRight),
+            _ => None,
+        }
+    }
 }
 
 impl Drop for Pad {
@@ -173,6 +209,9 @@ impl Drop for Pad {
         self.ungrab();
     }
 }
+
+/// Analog trigger press threshold (Odin max ≈ 1552).
+const TRIGGER_PRESS: i32 = 400;
 
 fn find_odin_pad() -> Option<PathBuf> {
     let dir = Path::new("/dev/input");
@@ -192,30 +231,5 @@ fn find_odin_pad() -> Option<PathBuf> {
         }
     }
     let p = PathBuf::from("/dev/input/event4");
-    if p.exists() {
-        Some(p)
-    } else {
-        None
-    }
-}
-
-fn map_key(key: KeyCode) -> Option<PadAction> {
-    match key {
-        KeyCode::BTN_SOUTH => Some(PadAction::A),
-        KeyCode::BTN_EAST => Some(PadAction::B),
-        KeyCode::BTN_NORTH => Some(PadAction::X),
-        KeyCode::BTN_WEST => Some(PadAction::Y),
-        KeyCode::BTN_TL => Some(PadAction::Lb),
-        KeyCode::BTN_TR => Some(PadAction::Rb),
-        KeyCode::BTN_TL2 => Some(PadAction::Lt),
-        KeyCode::BTN_TR2 => Some(PadAction::Rt),
-        KeyCode::BTN_START => Some(PadAction::Start),
-        KeyCode::BTN_SELECT => Some(PadAction::Select),
-        KeyCode::BTN_MODE => Some(PadAction::View),
-        KeyCode::BTN_DPAD_UP => Some(PadAction::DpadUp),
-        KeyCode::BTN_DPAD_DOWN => Some(PadAction::DpadDown),
-        KeyCode::BTN_DPAD_LEFT => Some(PadAction::DpadLeft),
-        KeyCode::BTN_DPAD_RIGHT => Some(PadAction::DpadRight),
-        _ => None,
-    }
+    if p.exists() { Some(p) } else { None }
 }

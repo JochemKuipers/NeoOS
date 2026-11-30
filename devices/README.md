@@ -12,6 +12,10 @@ devices/
 Each device directory has at least:
 
 - `device.json` — id, display name, manufacturer, `image_slug` (`<manufacturer>-<device>`, e.g. `ayn-odin2`)
+- Optional `gamepad.evdev_face` / `gamepad.linux_joydev_face` — face-button map for
+  `neoos-osk` and NeoStation (Odin/Thor use Nintendo labels: A=`BTN_EAST`, B=`BTN_SOUTH`).
+- Optional `gamepad.evdev_triggers` — analog axes → `lt`/`rt` (Odin has no `BTN_TL2`/`BTN_TR2`).
+  Active profile is installed as `/etc/neoos/device.json` on the image.
 - `README.md` — human notes
 
 NeoOS Image Writer reads these (or the generated `tools/sd-writer/catalog/devices.json`)

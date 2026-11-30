@@ -283,12 +283,34 @@ def connect_wifi(args: dict | None) -> dict:
     return {"ok": r.returncode == 0, "ssid": ssid, "stderr": r.stderr.strip()}
 
 
+def _ensure_local_user(user: str) -> str | None:
+    """Create the appliance login user if missing. Returns error text or None."""
+    if _run(["id", "-u", user]).returncode == 0:
+        return None
+    home = f"/var/home/{user}"
+    try:
+        Path(home).mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        return f"mkdir {home}: {e}"
+    # bootc: home under /var/home ( /home is a symlink ). -M skips /etc/skel copy.
+    r = _run(["useradd", "-M", "-d", home, "-G", "wheel", user])
+    if r.returncode != 0:
+        err = (r.stderr or r.stdout or "").strip()
+        if "already exists" not in err.lower():
+            return err or f"useradd {user} failed"
+    _run(["chown", "-R", f"{user}:{user}", home])
+    return None
+
+
 def set_user_password(args: dict | None) -> dict:
     """Set password for the NeoOS user. Never logs the secret."""
     password = (args or {}).get("password", "")
     user = (args or {}).get("user") or os.environ.get("NEOOS_USER", "neoos")
     if len(password) < 1:
         raise ValueError("password required")
+    ensure_err = _ensure_local_user(user)
+    if ensure_err:
+        return {"ok": False, "user": user, "stderr": ensure_err}
     # chpasswd via stdin; requires privileges on real image
     try:
         proc = subprocess.run(

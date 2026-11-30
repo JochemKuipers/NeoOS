@@ -6,5 +6,28 @@
   "soc": "sm8550",
   "image_slug": "ayn-odin2",
   "openabl": true,
-  "notes": "Primary NeoOS target. Backup abl_a/abl_b before OpenABL."
+  "notes": "Primary NeoOS target. Backup abl_a/abl_b before OpenABL.",
+  "gamepad": {
+    "match": {
+      "name_contains": "Odin2 Gamepad",
+      "vendor_id": "2020",
+      "product_id": "3001"
+    },
+    "evdev_face": {
+      "BTN_EAST": "a",
+      "BTN_SOUTH": "b",
+      "BTN_NORTH": "x",
+      "BTN_WEST": "y"
+    },
+    "linux_joydev_face": {
+      "0": "b",
+      "1": "a",
+      "2": "x",
+      "3": "y"
+    },
+    "evdev_triggers": {
+      "ABS_Z": "lt",
+      "ABS_RZ": "rt"
+    }
+  }
 }

@@ -1,6 +1,7 @@
 //! neoos-osk — NeoOS Game Mode split on-screen keyboard (Wayland layer-shell).
 
 mod daemon;
+mod face_map;
 mod inject;
 mod ipc;
 mod layout;

@@ -15,6 +15,11 @@ ARG NEOOS_DESKTOP=0
 
 COPY system_files /
 
+# Device profiles (gamepad face maps, OpenABL hints). Primary HW → /etc/neoos/device.json.
+COPY devices/ /usr/share/neoos/devices/
+RUN mkdir -p /etc/neoos \
+      && cp /usr/share/neoos/devices/ayn/odin2/device.json /etc/neoos/device.json
+
 # Flutter linux-arm64 NeoStation (stage via: just stage-neostation-bundle).
 COPY packages/neostation/bundle /usr/lib/neostation
 
@@ -66,6 +71,14 @@ COPY system_files/usr/lib/os-release /usr/lib/os-release
 COPY system_files/etc/hostname /etc/hostname
 RUN ln -sfn ../usr/lib/os-release /etc/os-release \
       && printf 'neoos\n' >/etc/hostname
+
+# Appliance login user — password set in Game Mode OOBE (no shared default).
+RUN mkdir -p /var/home/neoos \
+      && if ! id -u neoos >/dev/null 2>&1; then \
+           useradd -M -d /var/home/neoos -G wheel neoos ; \
+         fi \
+      && chown -R neoos:neoos /var/home/neoos \
+      && passwd -l neoos || true
 
 # Lab secrets: Justfile stages into build context (empty placeholders for public builds).
 COPY lab-authorized_keys /tmp/lab-authorized_keys

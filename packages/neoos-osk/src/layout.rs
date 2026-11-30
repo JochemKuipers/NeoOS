@@ -1,6 +1,6 @@
 //! JSON keyboard layouts (QWERTY first; same 6×4 grid for AZERTY/QWERTZ later).
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

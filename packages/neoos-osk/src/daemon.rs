@@ -1,7 +1,7 @@
 //! Main OSK state machine: layers, pad, touch, inject, overlay.
 
 use crate::inject::Injector;
-use crate::ipc::{reply, Command, IpcServer};
+use crate::ipc::{Command, IpcServer, reply};
 use crate::layout::{Focus, LayerId, Layout, Side};
 use crate::overlay::{Overlay, OverlayEvent};
 use crate::pad::{Pad, PadAction};
@@ -380,9 +380,11 @@ impl Daemon {
             let _ = pad.grab();
         }
         // IME after pods: avoid gamescope crash on cold bind (lab).
-        let _ = self.overlay.try_enable_ime();
-        if self.overlay.ime_available() {
-            eprintln!("neoos-osk: gamescope_input_method ready");
+        if !self.overlay.ime_available() {
+            let _ = self.overlay.try_enable_ime();
+            if self.overlay.ime_available() {
+                eprintln!("neoos-osk: gamescope_input_method ready");
+            }
         }
         self.redraw()?;
         Ok(())

@@ -3,7 +3,7 @@
 //! One surface covering the nested output — avoids LEFT/RIGHT anchor bugs under
 //! `--force-orientation` (portrait panel rotated to landscape).
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use std::collections::VecDeque;
 use std::os::fd::AsFd;
 use tiny_skia::Pixmap;
@@ -40,7 +40,8 @@ struct ShmBuf {
 
 struct BoardSurface {
     surface: wl_surface::WlSurface,
-    layer: zwlr_layer_surface_v1::ZwlrLayerSurfaceV1,
+    /// Retained so the layer-shell role stays alive (never destroy under gamescope).
+    _layer: zwlr_layer_surface_v1::ZwlrLayerSurfaceV1,
     configured: bool,
     w: u32,
     h: u32,
@@ -242,11 +243,22 @@ impl Overlay {
         Ok(())
     }
 
+    /// Hide the board without destroying or unmapping the layer surface.
+    ///
+    /// Destroying `zwlr_layer_surface` SIGSEGVs gamescope; attaching a null
+    /// buffer unmaps it and the next commit hits
+    /// `layer_surface has never been configured`. Keep the surface mapped with
+    /// a fully transparent buffer and an empty input region instead.
     pub fn hide_all(&mut self) -> Result<()> {
-        if let Some(b) = self.state.board.take() {
-            b.layer.destroy();
-            b.surface.destroy();
+        let (w, h, configured) = match self.state.board.as_ref() {
+            Some(b) => (b.w.max(1), b.h.max(1), b.configured),
+            None => return Ok(()),
+        };
+        if !configured {
+            return Ok(());
         }
+        let pm = Pixmap::new(w, h).context("transparent hide pixmap")?;
+        self.paint_board(&pm, &[])?;
         self.conn.flush()?;
         Ok(())
     }
@@ -257,16 +269,15 @@ impl Overlay {
     }
 
     fn ensure_board(&mut self, w: u32, h: u32) -> Result<()> {
-        let need_new = self
-            .state
-            .board
-            .as_ref()
-            .map(|b| b.w != w || b.h != h)
-            .unwrap_or(true);
-        if !need_new {
+        // Keep one layer surface for the session — recreate only if missing.
+        // Size changes are handled by the next paint (buffer dimensions).
+        if self.state.board.is_some() {
+            if let Some(board) = self.state.board.as_mut() {
+                board.w = w;
+                board.h = h;
+            }
             return Ok(());
         }
-        self.hide_all()?;
 
         let compositor = self.state.globals.compositor.clone().unwrap();
         let layer_shell = self.state.globals.layer_shell.clone().unwrap();
@@ -295,7 +306,7 @@ impl Overlay {
 
         self.state.board = Some(BoardSurface {
             surface,
-            layer,
+            _layer: layer,
             configured: false,
             w,
             h,
