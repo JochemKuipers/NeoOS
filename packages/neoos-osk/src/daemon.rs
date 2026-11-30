@@ -473,22 +473,35 @@ impl Daemon {
         let mut col = self.focus.col as i32 + dcol;
         let mut side = self.focus.side;
 
+        // Horizontal wrap across pods (and around the outer edges):
+        // left← → right edge of left; right→ → left edge of left.
         if col < 0 {
-            if side == Side::Right {
-                side = Side::Left;
-                let left = self.layout.keys_for(layer, Side::Left)?;
-                col = max_col(&left, row.clamp(0, rows - 1) as usize) as i32;
-            } else {
-                col = 0;
+            match side {
+                Side::Right => {
+                    side = Side::Left;
+                    let left = self.layout.keys_for(layer, Side::Left)?;
+                    let r = row.clamp(0, rows - 1) as usize;
+                    col = max_col(&left, r) as i32;
+                }
+                Side::Left => {
+                    side = Side::Right;
+                    let right = self.layout.keys_for(layer, Side::Right)?;
+                    let r = row.clamp(0, rows - 1) as usize;
+                    col = max_col(&right, r) as i32;
+                }
             }
         } else {
             let maxc = max_col(&keys, self.focus.row) as i32;
             if col > maxc {
-                if side == Side::Left {
-                    side = Side::Right;
-                    col = 0;
-                } else {
-                    col = maxc;
+                match side {
+                    Side::Left => {
+                        side = Side::Right;
+                        col = 0;
+                    }
+                    Side::Right => {
+                        side = Side::Left;
+                        col = 0;
+                    }
                 }
             }
         }
