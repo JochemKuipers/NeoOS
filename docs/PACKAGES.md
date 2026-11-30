@@ -22,10 +22,15 @@ Machine-readable twin: [`../manifests/packages.json`](../manifests/packages.json
 ## MVP stack (image)
 
 gamescope, gamescope-session-plus, Mesa Turnip, Plasma, SDDM/autologin,
-PipeWire, InputPlumber, NetworkManager, BlueZ, udisks2 + fs tools,
+PipeWire, gnome-keyring + libsecret (NeoStation CredentialStore),
+InputPlumber, NetworkManager, BlueZ, udisks2 + fs tools,
 linux-neoos + firmware, OpenABL docs, ALSA UCM, RetroArch + core set,
 PPSSPP, DuckStation/RA PS1, mGBA/SameBoy, bsnes/Mesen, FEX, Proton ARM64,
 Dolphin FM, Konsole, Firefox/Chromium.
+
+Lab note: Fedora PipeWire units skip `root`; NeoOS ships
+`pipewire*.service.d/neoos-allow-root.conf` so early uid-0 Game Mode still
+gets audio until a dedicated session user is default.
 
 ## Soon
 

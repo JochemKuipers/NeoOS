@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "updated": "2026-11-29",
-  "notes": "NEVRA/hash pins freeze after first Odin 2 smoke. Placeholders until then.",
+  "updated": "2026-11-30",
+  "notes": "NEVRA/hash pins freeze after first Odin 2 smoke. Placeholders until then. gnome-keyring+libsecret required for NeoStation CredentialStore; PipeWire root drop-ins for lab uid-0 sessions.",
   "first_party": [
     {"name": "neoos-neostation", "status": "linux-arm docker build in progress", "milestone": "M1"},
     {"name": "neoos-host", "status": "planned", "milestone": "M1"},
@@ -30,6 +30,10 @@
     "gamescope-session-plus",
     "plasma-desktop",
     "pipewire",
+    "wireplumber",
+    "pipewire-pulseaudio",
+    "gnome-keyring",
+    "libsecret",
     "inputplumber",
     "NetworkManager",
     "NetworkManager-wifi",

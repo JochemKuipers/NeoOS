@@ -44,3 +44,14 @@ once configfs is wired — see `neoos-usb-gadget` stub.
 
 A cloud sandbox **without** a route into your Tailscale/LAN cannot reach the
 handheld. Use local Cursor or add a tunnel/runner on your network.
+
+## Audio + secrets (Game Mode)
+
+Fedora PipeWire user units set `ConditionUser=!root`. Early lab images that
+run Game Mode as uid 0 need the NeoOS drop-ins under
+`system_files/usr/lib/systemd/user/pipewire*.d/neoos-allow-root.conf` (and
+wireplumber). Without them, SoLoud falls back to ALSA dmix and fails.
+
+`gnome-keyring` must be installed and `gnome-keyring-daemon` wanted by
+`neoos-gamemode.service` so NeoStation CredentialStore does not abort on
+`LibsecretError`.

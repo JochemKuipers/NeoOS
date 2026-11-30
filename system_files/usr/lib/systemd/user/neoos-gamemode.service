@@ -2,7 +2,12 @@
 Description=NeoOS Game Mode (NeoStation in gamescope)
 PartOf=graphical-session.target
 After=graphical-session-pre.target
+After=pipewire.service pipewire-pulse.service wireplumber.service
+After=gnome-keyring-daemon.service
+# Audio + secrets before NeoStation (SoLoud via Pulse; flutter_secure_storage via libsecret).
 Wants=neoos-osk.service
+Wants=pipewire.socket pipewire-pulse.socket wireplumber.service
+Wants=gnome-keyring-daemon.socket gnome-keyring-daemon.service
 
 [Service]
 Type=simple

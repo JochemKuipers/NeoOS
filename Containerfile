@@ -29,6 +29,7 @@ RUN dnf -y install \
       openssh-server \
       gamescope seatd dbus-tools \
       pipewire wireplumber pipewire-pulseaudio pipewire-alsa alsa-utils \
+      gnome-keyring libsecret \
       mesa-dri-drivers mesa-vulkan-drivers \
       gtk3 \
       google-noto-sans-vf-fonts google-noto-sans-cjk-vf-fonts \
