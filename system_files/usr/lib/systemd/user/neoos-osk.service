@@ -2,9 +2,13 @@
 Description=NeoOS split OSK (Wayland layer-shell on gamescope)
 PartOf=neoos-gamemode.service
 After=neoos-gamemode.service
+# gamescope Wayland socket appears after gamescope-session-plus starts
+Wants=neoos-gamemode.service
 
 [Service]
 Type=simple
+# Wait for nested gamescope Wayland (avoids connect race on Game Mode start).
+ExecStartPre=/usr/bin/bash -c 'for i in $(seq 1 50); do [[ -S "${XDG_RUNTIME_DIR:-/run/user/%U}/gamescope-0" ]] && exit 0; sleep 0.2; done; exit 1'
 ExecStart=/usr/bin/neoos-osk daemon --wayland-display gamescope-0
 Restart=on-failure
 RestartSec=2

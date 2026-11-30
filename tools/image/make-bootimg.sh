@@ -73,6 +73,11 @@ case " $OPTIONS_LINE " in
   *" ostree.prepare-root.composefs=0 "*) ;;
   *) OPTIONS_LINE="${OPTIONS_LINE} ostree.prepare-root.composefs=0" ;;
 esac
+# Armada uses quiet loglevel=3; without it console=tty0 floods getty with dmesg.
+case " $OPTIONS_LINE " in
+  *" quiet "*) ;;
+  *) OPTIONS_LINE="${OPTIONS_LINE} quiet loglevel=3" ;;
+esac
 
 echo "make-bootimg: Armada Image + Armada initramfs → NeoOS BLS cmdline"
 echo "  image=$BSP_IMAGE"

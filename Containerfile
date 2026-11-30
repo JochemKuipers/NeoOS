@@ -60,15 +60,52 @@ RUN dnf -y install \
 
 # gamescope-session-plus vendored MIT under system_files; NeoStation bundle GPL-3.0.
 
+# dnf reinstalls Fedora /usr/lib/os-release after COPY system_files — put NeoOS
+# branding back last so getty/hostname/DEFAULT_HOSTNAME are ours.
+COPY system_files/usr/lib/os-release /usr/lib/os-release
+COPY system_files/etc/hostname /etc/hostname
+RUN ln -sfn ../usr/lib/os-release /etc/os-release \
+      && printf 'neoos\n' >/etc/hostname
+
+# Lab secrets: Justfile stages into build context (empty placeholders for public builds).
+COPY lab-authorized_keys /tmp/lab-authorized_keys
+COPY lab-wifi.nmconnection /tmp/lab-wifi.nmconnection
+
 RUN if [ "$NEOOS_LAB" = "1" ]; then \
-      mkdir -p /etc/neoos /var/lib/neoos/lab /home/neoos-lab/.ssh && \
+      # bootc: /root -> /var/roothome, /home -> /var/home
+      mkdir -p /etc/neoos /var/lib/neoos/lab /var/roothome/.ssh \
+               /var/home/neoos-lab/.ssh /etc/ssh/sshd_config.d \
+               /etc/NetworkManager/system-connections && \
       touch /etc/neoos/lab && \
-      if [ -f /tmp/lab-authorized_keys ]; then \
-        cp /tmp/lab-authorized_keys /home/neoos-lab/.ssh/authorized_keys ; \
+      printf '%s\n' \
+        'PermitRootLogin yes' \
+        'PasswordAuthentication yes' \
+        'PubkeyAuthentication yes' \
+        > /etc/ssh/sshd_config.d/50-neoos-lab.conf && \
+      if [ -s /tmp/lab-authorized_keys ]; then \
+        install -m 600 /tmp/lab-authorized_keys /var/roothome/.ssh/authorized_keys ; \
+        install -m 600 /tmp/lab-authorized_keys /var/home/neoos-lab/.ssh/authorized_keys ; \
+      else \
+        echo "WARNING: lab-authorized_keys empty — password-only SSH until keys added" >&2 ; \
       fi && \
+      if [ -s /tmp/lab-wifi.nmconnection ]; then \
+        install -m 600 /tmp/lab-wifi.nmconnection \
+          /etc/NetworkManager/system-connections/lab-wifi.nmconnection ; \
+      else \
+        echo "NOTE: no lab/wifi.nmconnection — Wi-Fi not prebaked" >&2 ; \
+      fi && \
+      rm -f /tmp/lab-authorized_keys /tmp/lab-wifi.nmconnection && \
+      if ! id -u neoos-lab >/dev/null 2>&1; then \
+        useradd -M -d /var/home/neoos-lab -G wheel neoos-lab ; \
+      fi && \
+      chown -R neoos-lab:neoos-lab /var/home/neoos-lab && \
       systemctl enable sshd.service && \
       systemctl enable neoos-usb-gadget.service && \
-      echo "Lab image: SSH key-only + USB gadget enabled" ; \
+      # Lab bring-up only (not public images). Matches docs/testing/ODIN2_MVP.md.
+      echo 'root:neoos' | chpasswd && \
+      echo "Lab image: sshd + USB gadget; root/neoos + authorized_keys (+ optional Wi-Fi)" ; \
+    else \
+      rm -f /tmp/lab-authorized_keys /tmp/lab-wifi.nmconnection ; \
     fi
 
 # bootc/ostree + neoos-bootimg-update for OpenABL KERNEL sync (ADR 0007).

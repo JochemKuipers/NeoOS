@@ -1,9 +1,10 @@
 NAME="NeoOS"
 PRETTY_NAME="NeoOS 0.1 (Game Mode)"
-ID=neoos
+ID=fedora
 ID_LIKE="fedora"
-VERSION="0.1.0"
-VERSION_ID="0.1"
+VERSION="44 (NeoOS 0.1)"
+VERSION_ID="44"
+PLATFORM_ID="platform:f44"
 BUILD_ID="dev"
 VARIANT="Game Mode"
 VARIANT_ID="gamemode"
@@ -12,4 +13,6 @@ HOME_URL="https://github.com/JochemKuipers/NeoOS"
 DOCUMENTATION_URL="https://github.com/JochemKuipers/NeoOS"
 BUG_REPORT_URL="https://github.com/JochemKuipers/NeoOS/issues"
 DEFAULT_HOSTNAME="neoos"
-# Bootc base is Fedora; ID_LIKE keeps dnf/rpm tooling happy.
+REDHAT_BUGZILLA_PRODUCT="Fedora"
+REDHAT_BUGZILLA_PRODUCT_VERSION="44"
+SUPPORT_END=2027-05-19

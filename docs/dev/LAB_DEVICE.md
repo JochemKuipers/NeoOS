@@ -5,12 +5,17 @@ redeploy, and iterate without babysitting.
 
 ## Preferred setup
 
-1. Install **lab** image flavor (`NEOOS_LAB=1`) or enable lab bits once.
+1. Install **lab** image flavor (`just build-lab` / `NEOOS_LAB=1`) or enable lab bits once.
 2. Put your SSH public key in `lab/authorized_keys` on the build machine
    (gitignored — never commit private keys).
-3. Device on **LAN or Tailscale**.
-4. Run Cursor **locally** on a machine that can reach that network.
-5. Optional USB ethernet gadget fallback (e.g. `10.66.0.1`) if Wi‑Fi dies.
+3. Optional: copy `lab/wifi.nmconnection.example` → `lab/wifi.nmconnection` and
+   fill SSID/PSK so Wi‑Fi autoconnects on first boot (also gitignored).
+4. Device on **LAN or Tailscale**.
+5. Run Cursor **locally** on a machine that can reach that network.
+6. Optional USB ethernet gadget fallback (e.g. `10.66.0.1`) if Wi‑Fi dies.
+
+Hostname is baked as **`neoos`** (`/etc/hostname` + NM `hostname-mode=none` so DHCP
+cannot rename the box to something like `armada`).
 
 ```bash
 ssh neoos-lab@<tailscale-or-lan-ip>
@@ -28,10 +33,10 @@ once configfs is wired — see `neoos-usb-gadget` stub.
 
 | | Lab | Public release |
 |---|---|---|
-| SSH | On, key-only | Off until user enables |
+| SSH | On (`root`/`neoos` + `lab/authorized_keys`) | Off until user enables |
 | USB gadget | On for bring-up | Off by default |
 | Desktop remote | Optional | Off by default |
-| Default password | None | None — firstboot |
+| Default password | `root`/`neoos` (lab only) | None — firstboot |
 
 ## Human-only actions
 

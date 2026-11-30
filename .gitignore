@@ -1,9 +1,13 @@
 # Lab secrets — never commit private keys / device dumps
 lab/authorized_keys
+lab-authorized_keys
+lab/wifi.nmconnection
+lab-wifi.nmconnection
 lab/*.pem
 lab/id_*
 lab/odin2-baseline/
 !lab/README.md
+!lab/wifi.nmconnection.example
 
 # Build / OSTree / bootc
 /out/

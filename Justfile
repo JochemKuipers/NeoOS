@@ -55,15 +55,41 @@ pull-neostation-kirby:
     echo "bundle ready under packages/neostation/bundle"
 # Build bootc container (docker buildx + qemu on amd64 — keep slim; Plasma = NEOOS_DESKTOP=1)
 build-image: stage-neostation-bundle
+    #!/usr/bin/env bash
+    set -euo pipefail
+    : > lab-authorized_keys
+    : > lab-wifi.nmconnection
+    trap 'rm -f lab-authorized_keys lab-wifi.nmconnection' EXIT
     docker buildx build --platform linux/arm64 --load -t localhost/neoos:dev -f Containerfile .
 
 # Full Plasma (slow under qemu — prefer native arm64)
 build-image-desktop:
-    docker buildx build --platform linux/arm64 --load -t localhost/neoos:desktop --build-arg NEOOS_DESKTOP=1 -f Containerfile .
+    #!/usr/bin/env bash
+    set -euo pipefail
+    : > lab-authorized_keys
+    : > lab-wifi.nmconnection
+    trap 'rm -f lab-authorized_keys lab-wifi.nmconnection' EXIT
+    docker buildx build --platform linux/arm64 --load -t localhost/neoos:desktop \
+      --build-arg NEOOS_DESKTOP=1 -f Containerfile .
 
-# Lab image flavor
-build-lab:
-    docker buildx build --platform linux/arm64 --load -t localhost/neoos:lab --build-arg NEOOS_LAB=1 -f Containerfile .
+# Lab image flavor (sshd + USB gadget + root:neoos; needs lab/authorized_keys)
+build-lab: stage-neostation-bundle
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ ! -s lab/authorized_keys ]]; then
+      echo "missing lab/authorized_keys — copy your .pub there (gitignored)" >&2
+      exit 1
+    fi
+    cp lab/authorized_keys lab-authorized_keys
+    if [[ -s lab/wifi.nmconnection ]]; then
+      cp lab/wifi.nmconnection lab-wifi.nmconnection
+    else
+      : > lab-wifi.nmconnection
+      echo "NOTE: lab/wifi.nmconnection missing — Wi-Fi not prebaked" >&2
+    fi
+    trap 'rm -f lab-authorized_keys lab-wifi.nmconnection' EXIT
+    docker buildx build --platform linux/arm64 --load -t localhost/neoos:lab \
+      --build-arg NEOOS_LAB=1 -f Containerfile .
 
 # Syntax-check image / bootimg scripts
 check-image:

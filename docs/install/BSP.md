@@ -13,8 +13,9 @@ just build-image-desktop  # + plasma-desktop (slow under qemu; prefer native arm
 just build-lab            # NEOOS_LAB=1 — SSH + USB gadget
 ```
 
-Lab keys: copy `lab/authorized_keys` into the build context as
-`/tmp/lab-authorized_keys` (never commit the key file).
+Lab secrets (gitignored): put your pubkey in `lab/authorized_keys`; optional
+Wi‑Fi via `lab/wifi.nmconnection` (see `lab/wifi.nmconnection.example`).
+`just build-lab` stages both into the image for `root` / `neoos-lab` / NM.
 
 ## SD image layout (OpenABL)
 
