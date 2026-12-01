@@ -1,0 +1,23 @@
+#!/bin/bash
+# Port of Armada wake ledger: pm_wakeup_irq only keeps the LAST wake, so
+# overnight drain reports need a append-only log of what ended each sleep.
+[[ "${1:-}" == post ]] || exit 0
+
+ledger=/var/lib/neoos/wake-ledger.log
+mkdir -p /var/lib/neoos || exit 0
+
+irq=$(cat /sys/power/pm_wakeup_irq 2>/dev/null)
+name=
+[[ -n "$irq" ]] && name=$(awk -v irq="$irq:" '$1 == irq {print $NF}' /proc/interrupts)
+printf '%s wake_irq=%s (%s) mode=%s mem_sleep=%s\n' \
+	"$(date --iso-8601=seconds)" \
+	"${irq:-none}" \
+	"${name:-unknown}" \
+	"${2:-unknown}" \
+	"$(tr -d '\n' </sys/power/mem_sleep 2>/dev/null || echo '?')" \
+	>>"$ledger"
+
+if [[ "$(wc -l <"$ledger" 2>/dev/null || echo 0)" -gt 500 ]]; then
+	tail -n 250 "$ledger" >"$ledger.tmp" && mv "$ledger.tmp" "$ledger"
+fi
+exit 0

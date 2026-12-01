@@ -1,0 +1,34 @@
+#!/bin/bash
+# Port of Armada Odin 2 finding: Bluetooth left powered blocks platform
+# collapse and burns ~25% battery / 90 min. Soft-block for the sleep, restore
+# only kinds we blocked. (Armada #264 / sleep drain work.)
+set -uo pipefail
+
+[[ "${2:-}" == suspend ]] || exit 0
+
+state_dir=/run/neoos/sleep-rfkill
+state_file=$state_dir/blocked
+
+case "${1:-}" in
+pre)
+	command -v rfkill >/dev/null 2>&1 || exit 0
+	mkdir -p "$state_dir" || exit 0
+	: >"$state_file"
+	# ponytail: BT only; Wi‑Fi block made Armada fake-suspend resume take 30s+.
+	if rfkill list bluetooth >/dev/null 2>&1 &&
+		! rfkill list bluetooth 2>/dev/null | grep -q 'Soft blocked: yes'; then
+		if rfkill block bluetooth; then
+			printf 'bluetooth\n' >>"$state_file"
+		fi
+	fi
+	;;
+post)
+	[[ -r "$state_file" ]] || exit 0
+	while IFS= read -r kind; do
+		[[ -n "$kind" ]] || continue
+		rfkill unblock "$kind" || true
+	done <"$state_file"
+	rm -rf "$state_dir"
+	;;
+esac
+exit 0

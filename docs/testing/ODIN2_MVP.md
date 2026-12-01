@@ -19,6 +19,7 @@ Live baseline: [`ODIN2_LAB_BASELINE.md`](ODIN2_LAB_BASELINE.md). Lab dumps:
 - [x] Audio devices enumerate (`AYN-Odin2` ALSA)
 - [x] Wi-Fi/BT firmware load confirmed; Wi-Fi unblock path works
 - [x] Suspend interfaces available (`mem`, `s2idle/deep`)
+- [x] Sleep policy: `MemorySleepMode=s2idle` + BT rfkill sleep hook + wake ledger (Armada-derived; overnight drain still TBD)
 
 ## NeoOS bring-up
 

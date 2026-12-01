@@ -23,8 +23,9 @@ and ADRs. Hardware-only items stay open until Odin 2 bring-up.
 
 ## Needs hardware (Odin 2)
 
-- FPS / suspend-resume quality
+- FPS / suspend-resume quality (userspace: Armada-style `MemorySleepMode=s2idle` + BT `system-sleep` rfkill + wake ledger; measure overnight drain / AOSD)
 - Which Proton build wins more titles on Adreno 740
+
 - KRDP aarch64 quirks
 - Final Companion binding feel (Back vs chord)
 - Real UFS free space after Android system partitions
