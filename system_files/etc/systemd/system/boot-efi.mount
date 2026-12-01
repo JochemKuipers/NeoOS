@@ -1,13 +1,18 @@
 [Unit]
 Description=NeoOS ESP (OpenABL /KERNEL)
-DefaultDependencies=yes
-# Avoid multi-minute boot hang on a bake-host EFI UUID.
+DefaultDependencies=no
+Conflicts=umount.target
+Before=local-fs.target
+After=-.mount
+# OpenABL ESP is always LABEL=NEOOS (see finalize-neoos-image.sh). Never bind
+# boot to a bake-host FAT UUID (historically 8C53-2F13) — that times out ~90s.
 
 [Mount]
 What=/dev/disk/by-label/NEOOS
 Where=/boot/efi
 Type=vfat
-Options=umask=0077,shortname=winnt
+Options=umask=0077,shortname=winnt,x-systemd.device-timeout=8s
+TimeoutSec=15
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=local-fs.target

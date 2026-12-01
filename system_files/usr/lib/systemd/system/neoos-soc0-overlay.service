@@ -1,0 +1,14 @@
+[Unit]
+Description=NeoOS Android-like soc0 attrs for SSC
+DefaultDependencies=no
+After=sysinit.target
+Before=neoos-ssc.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/neoos/neoos-soc0-overlay
+ExecStop=-/bin/umount /sys/devices/soc0
+
+[Install]
+WantedBy=multi-user.target

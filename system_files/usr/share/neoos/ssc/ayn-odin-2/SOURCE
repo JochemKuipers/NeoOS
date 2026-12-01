@@ -1,0 +1,5 @@
+device=ayn-odin-2
+vendor_fingerprint=qti/kalama/kalama:13/TKQ1.230531.001/Odin207241315:user/release-keys
+adsp_firmware=ADSP.HT.5.8-01153-KAILUA-1
+adsp_sha256=qcom/sm8550/ayn/odin2/adsp.mbn:750d98172d9e780640fd02431dea2cb6827f11e34e8d2e71109be727bfc1d42d qcom/sm8550/ayn/odin2/adsp_dtb.mbn:dde0327058b0b2b6cdbf8259937c76a6adf097664d0428e4c1b3f3f7e9398d08
+captured=2026-11-01

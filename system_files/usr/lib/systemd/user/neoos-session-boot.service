@@ -1,0 +1,13 @@
+[Unit]
+Description=NeoOS start default session (Game Mode or Desktop)
+After=graphical-session-pre.target default.target
+# VolUp+VolDown during splash → skip graphical session for getty.
+ConditionPathExists=!/run/armada/verbose
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/neoos-session-select boot
+
+[Install]
+WantedBy=default.target

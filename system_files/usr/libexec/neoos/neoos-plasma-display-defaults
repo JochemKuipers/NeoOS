@@ -1,0 +1,123 @@
+#!/usr/bin/bash
+# Keep Plasma Desktop Mode usable on NeoOS handhelds.
+#
+# Odin 2 DSI is ~1080x1920 on a ~6" panel (~370 DPI). Plasma auto-scale
+# lands around 2.5–3×. Never write a partial kwinoutputconfig.json (that
+# SEGVs plasmashell). Apply scale via kscreen-doctor once KWin is up.
+set -euo pipefail
+
+# 1.5 reads well on Odin 2's ~6"/370 DPI panel; override with NEOOS_PLASMA_SCALE.
+SCALE="${NEOOS_PLASMA_SCALE:-1.5}"
+CFG="${XDG_CONFIG_HOME:-${HOME:-/home/neoos}/.config}/kwinoutputconfig.json"
+
+scrub_incomplete_config() {
+  [[ -f "$CFG" ]] || return 0
+  python3 - "$CFG" <<'PY'
+import json, sys
+from pathlib import Path
+
+cfg_path = Path(sys.argv[1])
+try:
+    data = json.loads(cfg_path.read_text(encoding="utf-8"))
+except Exception:
+    sys.exit(0)
+if not isinstance(data, list):
+    sys.exit(0)
+
+changed = False
+for block in data:
+    if not isinstance(block, dict) or block.get("name") != "outputs":
+        continue
+    kept = []
+    for entry in block.get("data") or []:
+        if not isinstance(entry, dict):
+            changed = True
+            continue
+        mode = entry.get("mode")
+        cvt = mode.get("cvt") if isinstance(mode, dict) else None
+        if not isinstance(cvt, dict) or "htotal" not in cvt or "vtotal" not in cvt:
+            changed = True
+            continue
+        kept.append(entry)
+    if kept != (block.get("data") or []):
+        block["data"] = kept
+        changed = True
+
+if changed:
+    cfg_path.write_text(json.dumps(data, indent=4) + "\n", encoding="utf-8")
+    print(f"neoos-plasma-display-defaults: scrubbed incomplete outputs -> {cfg_path}")
+PY
+}
+
+force_config_scale() {
+  [[ -f "$CFG" ]] || return 0
+  python3 - "$CFG" "$SCALE" <<'PY'
+import json, sys
+from pathlib import Path
+
+cfg_path = Path(sys.argv[1])
+scale = float(sys.argv[2])
+try:
+    data = json.loads(cfg_path.read_text(encoding="utf-8"))
+except Exception:
+    sys.exit(0)
+if not isinstance(data, list):
+    sys.exit(0)
+
+changed = False
+for block in data:
+    if not isinstance(block, dict) or block.get("name") != "outputs":
+        continue
+    for entry in block.get("data") or []:
+        if not isinstance(entry, dict):
+            continue
+        if entry.get("scale") != scale:
+            entry["scale"] = scale
+            changed = True
+
+if changed:
+    cfg_path.write_text(json.dumps(data, indent=4) + "\n", encoding="utf-8")
+    print(f"neoos-plasma-display-defaults: wrote scale={scale} -> {cfg_path}")
+PY
+}
+
+apply_kscreen_scale() {
+  command -v kscreen-doctor >/dev/null 2>&1 || return 0
+  local i=0 wl=
+  export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-wayland}"
+  for wl in "${WAYLAND_DISPLAY:-}" wayland-1 wayland-0; do
+    [[ -n "$wl" ]] || continue
+    [[ -S "${XDG_RUNTIME_DIR:-/run/user/1001}/$wl" ]] || continue
+    export WAYLAND_DISPLAY=$wl
+    break
+  done
+
+  # KWin can take a few seconds after startplasma before outputs exist.
+  while ((i < 75)); do
+    if kscreen-doctor -o 2>/dev/null | grep -qE 'DSI-|HDMI-|DP-'; then
+      break
+    fi
+    sleep 0.2
+    i=$((i + 1))
+  done
+
+  set +e
+  kscreen-doctor "output.DSI-1.scale.${SCALE}" >/tmp/neoos-kscreen-scale.log 2>&1 \
+    || kscreen-doctor "output.*.scale.${SCALE}" >/tmp/neoos-kscreen-scale.log 2>&1
+  local rc=$?
+  set -e
+  if [[ $rc -eq 0 ]]; then
+    echo "neoos-plasma-display-defaults: kscreen scale=${SCALE} via ${WAYLAND_DISPLAY:-?}"
+  else
+    echo "neoos-plasma-display-defaults: kscreen-doctor failed (rc=$rc)" >&2
+    cat /tmp/neoos-kscreen-scale.log >&2 || true
+  fi
+  force_config_scale
+}
+
+if [[ "${1:-}" != "--apply" ]]; then
+  scrub_incomplete_config
+  exit 0
+fi
+
+apply_kscreen_scale

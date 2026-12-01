@@ -29,7 +29,10 @@ Live baseline: [`ODIN2_LAB_BASELINE.md`](ODIN2_LAB_BASELINE.md). Lab dumps:
 4. [x] Lab SSH (`root@` LAN) + console quiet (`kernel.printk`).
 5. [x] Game Mode: Turnip + gamescope on DSI-1 @ 60 FPS. Armada initrd splash rebranded to NeoOS; `neoos-gamemode` pkills `@armada-splash` before gamescope. Session `sessions.d/neoos` with `GAMESCOPE_STEAM=0` (NeoStation is not Steam UI). Flutter linux-arm NeoStation running on device (`--game-mode`). Baked into Containerfile (`packages/neostation/bundle`); live SD persists via usr overlay + `/etc` session.
 6. [~] Nested launch OK; `neoos-emu-bridge` + nestopia/`nestest.nes` smoke; FEX+Proton still open.
-7. Desktop + Return to NeoStation; boot-to-desktop setting round-trip.
+7. [x] Desktop + Return to NeoStation; boot-to-desktop setting round-trip.
+   `neoos-session-select` switches `neoos-gamemode` ↔ `neoos-desktop` (Plasma);
+   `neoos-session-boot` honours `default-session`; Return desktop launcher shipped.
+   Lab: Plasma installed live; image bake needs `NEOOS_DESKTOP=1` / `just build-image-desktop`.
 8. Remote off by default on public images; lab SSH OK.
 9. Internal install with size preset; reboot internal; SD recovery works.
 10. OS update + rollback (including `KERNEL.BAK` path).

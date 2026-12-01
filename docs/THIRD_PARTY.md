@@ -10,10 +10,12 @@ after first image pin.
 | Mesa Turnip | Adreno GPU | MIT-like | SM8550 |
 | linux-neoos (ROCKNIX-derived) | Kernel + DTB | GPL-2.0 | Rebuild + pin; no ROCKNIX branding |
 | Qualcomm firmware | Wi‑Fi/BT/GPU/… | Proprietary | NOTICE; not free software |
+| Qualcomm SSC sensor data | Gyro/IMU (hexagonrpcd) | Proprietary | `usr/share/neoos/ssc/`; + Android `dsp_a` at runtime |
+| hexagonrpc / libssc | ADSP FastRPC + SSC client | GPL-3.0 | Armada/Fedora packages |
 | gamescope | Nested compositor | BSD-2-Clause | Game Mode |
 | gamescope-session-plus | Session glue | MIT | ChimeraOS lineage |
 | KDE Plasma | Desktop | GPL | Fallback session |
-| InputPlumber | Controller mapping | (upstream) | Pad → standard gamepad |
+| InputPlumber | Controller mapping | GPL-3.0 | Armada build w/ SSC; pad+paddles+gyro → xbox-elite |
 | FEX-Emu | x86/x86_64 on ARM | MIT | Windows runtime |
 | Proton GE aarch64 / CachyOS Proton | Wine/Proton | BSD-3 + third-party | WIP on aarch64 |
 | RetroArch + cores | Emulation | GPL | Curated set |

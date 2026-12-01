@@ -1,0 +1,14 @@
+[Unit]
+Description=Android dsp_a (ADSP skels for SSC)
+DefaultDependencies=no
+After=local-fs.target
+Before=neoos-ssc.service
+
+[Mount]
+What=/dev/disk/by-partlabel/dsp_a
+Where=/run/android-dsp
+Type=ext4
+Options=ro,nofail
+
+[Install]
+WantedBy=multi-user.target

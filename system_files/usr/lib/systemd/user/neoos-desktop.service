@@ -1,0 +1,34 @@
+[Unit]
+Description=NeoOS Desktop (Plasma Wayland)
+PartOf=graphical-session.target
+After=graphical-session-pre.target
+After=pipewire.service pipewire-pulse.service wireplumber.service
+Conflicts=neoos-gamemode.service
+Wants=neoos-gamepad-desktop.service
+# Only meaningful when Plasma is installed (NEOOS_DESKTOP=1 image or lab dnf).
+ConditionPathExists=/usr/bin/startplasma-wayland
+
+[Service]
+Type=simple
+# Appliance user session has no logind Seat=; KWin must use seatd like gamescope.
+Environment=LIBSEAT_BACKEND=seatd
+Environment=QT_AUTO_SCREEN_SCALE_FACTOR=0
+# Free DRM from Game Mode before Plasma takes the seat.
+ExecStartPre=-/bin/sh -c 'systemctl --user stop neoos-gamemode.service 2>/dev/null || true'
+ExecStartPre=-/bin/sh -c 'pkill -9 -x gamescope 2>/dev/null; pkill -9 -x gamescope-wl 2>/dev/null; true'
+# Wait until card0 is free (seatd revoke can lag a moment).
+ExecStartPre=-/bin/sh -c 'for i in 1 2 3 4 5 6 7 8 9 10; do fuser /dev/dri/card0 >/dev/null 2>&1 || exit 0; sleep 0.2; done; fuser -k /dev/dri/card0 >/dev/null 2>&1 || true; sleep 0.2'
+# Scrub incomplete kwinoutputconfig stubs (they SEGV plasmashell).
+ExecStartPre=-/usr/libexec/neoos/neoos-plasma-display-defaults
+# plasma-dbus-run-session-if-needed ships with plasma-workspace; falls back to
+# dbus-run-session when the session bus is already up.
+ExecStart=/usr/libexec/plasma-dbus-run-session-if-needed /usr/bin/startplasma-wayland
+# After KWin is up, pin scale (handheld auto-DPI is ~2.5–3×).
+ExecStartPost=-/usr/libexec/neoos/neoos-plasma-display-defaults --apply
+
+Restart=on-failure
+RestartSec=2
+
+[Install]
+# Prefer neoos-session-boot.service so default-session (gamemode|desktop) is honoured.
+WantedBy=default.target

@@ -1,0 +1,15 @@
+# NeoOS handheld: seat user must open DRM + touch without a logind Seat=.
+# gamescope gets fds via seatd; Plasma/libinput opens nodes directly.
+# Do NOT set LIBINPUT_CALIBRATION_MATRIX here — KWin already applies the
+# output transform (Rotated270); a matrix would double-rotate and break touch.
+SUBSYSTEM=="drm", KERNEL=="card[0-9]*", GROUP="seat", MODE="0660", TAG+="uaccess"
+SUBSYSTEM=="drm", KERNEL=="renderD*", GROUP="seat", MODE="0666"
+SUBSYSTEM=="input", KERNEL=="event*", GROUP="seat", MODE="0660", TAG+="uaccess"
+# neoos-gamepad-desktop (uinput pointer/keys) needs uinput as seat user.
+# Keep ACLs off this node — a bad mask: can zero group perms and block seat.
+KERNEL=="uinput", GROUP="seat", MODE="0660", OPTIONS+="static_node=uinput"
+# Belt-and-suspenders: never let libinput open the physical AYN pad (ABS sticks
+# become an absolute cursor if anything ungrabs the node).
+KERNEL=="event*", ATTRS{name}=="AYN Odin2 Gamepad", ENV{LIBINPUT_IGNORE_DEVICE}="1"
+KERNEL=="event*", ATTRS{name}=="AYN Odin 2 Gamepad", ENV{LIBINPUT_IGNORE_DEVICE}="1"
+KERNEL=="event*", ATTRS{name}=="gpio-keys-paddles", ENV{LIBINPUT_IGNORE_DEVICE}="1"

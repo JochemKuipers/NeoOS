@@ -367,11 +367,50 @@ def set_remote(args: dict | None) -> dict:
     return _write_remote(args or {})
 
 
+def _session_user() -> str:
+    return os.environ.get("NEOOS_USER", "neoos")
+
+
+def _run_session_select(argv: list[str]) -> subprocess.CompletedProcess[str]:
+    """Run neoos-session-select in the seat user context (never as root Plasma)."""
+    if os.geteuid() == 0:
+        user = _session_user()
+        try:
+            uid = int(subprocess.check_output(["id", "-u", user], text=True).strip())
+        except (FileNotFoundError, subprocess.CalledProcessError, ValueError):
+            uid = 1001
+        runtime = f"/run/user/{uid}"
+        env = os.environ.copy()
+        env.update(
+            {
+                "HOME": f"/home/{user}",
+                "USER": user,
+                "LOGNAME": user,
+                "XDG_RUNTIME_DIR": runtime,
+                "DBUS_SESSION_BUS_ADDRESS": f"unix:path={runtime}/bus",
+                "XDG_CONFIG_HOME": f"/home/{user}/.config",
+            }
+        )
+        return subprocess.run(
+            ["runuser", "-u", user, "--", "neoos-session-select", *argv],
+            check=False,
+            text=True,
+            capture_output=True,
+            env=env,
+        )
+    return subprocess.run(
+        ["neoos-session-select", *argv],
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+
+
 def switch_session(args: dict | None) -> dict:
     target = (args or {}).get("target", "")
     if target not in {"gamemode", "desktop"}:
         raise ValueError("target must be gamemode|desktop")
-    subprocess.run(["neoos-session-select", target], check=False)
+    _run_session_select([target])
     return {"ok": True, "target": target}
 
 
@@ -379,7 +418,9 @@ def set_default_session(args: dict | None) -> dict:
     target = (args or {}).get("target", "")
     if target not in {"gamemode", "desktop"}:
         raise ValueError("target must be gamemode|desktop")
-    subprocess.run(["neoos-session-select", "set-default", target], check=True)
+    r = _run_session_select(["set-default", target])
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.strip() or "set-default failed")
     return {"ok": True, "default_session": target}
 
 

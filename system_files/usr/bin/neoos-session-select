@@ -1,6 +1,6 @@
 #!/usr/bin/bash
 # Switch between NeoStation Game Mode and Plasma Desktop.
-# Usage: neoos-session-select [gamemode|desktop|status|set-default gamemode|desktop]
+# Usage: neoos-session-select [gamemode|desktop|boot|status|set-default gamemode|desktop]
 set -euo pipefail
 
 CONF_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/neoos"
@@ -8,9 +8,11 @@ DEFAULT_FILE="$CONF_DIR/default-session"
 PENDING_FILE="$CONF_DIR/pending-session"
 RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp}/neoos"
 SYSTEM_DEFAULT="/etc/neoos/default-session"
+GAMEMODE_UNIT=neoos-gamemode.service
+DESKTOP_UNIT=neoos-desktop.service
 
 usage() {
-  echo "Usage: $0 [gamemode|desktop|status|set-default gamemode|desktop]" >&2
+  echo "Usage: $0 [gamemode|desktop|boot|status|set-default gamemode|desktop]" >&2
   exit 2
 }
 
@@ -24,61 +26,205 @@ current_default() {
   fi
 }
 
+clear_pending() {
+  rm -f "$PENDING_FILE" "$RUNTIME_DIR/pending-session"
+}
+
 set_default() {
   local target=$1
   mkdir -p "$CONF_DIR"
   printf '%s\n' "$target" >"$DEFAULT_FILE"
+  # Keep system default in sync when root (lab appliance).
+  if [[ "$(id -u)" -eq 0 ]]; then
+    mkdir -p /etc/neoos
+    printf '%s\n' "$target" >"$SYSTEM_DEFAULT"
+  fi
   echo "Default session set to: $target"
 }
 
-# Request a session change. Display manager / user units pick this up on next
-# login, or we soft-restart the current graphical session when possible.
+unit_available() {
+  systemctl --user cat "$1" &>/dev/null
+}
+
+stop_unit() {
+  systemctl --user stop "$1" 2>/dev/null || true
+}
+
+start_unit() {
+  local unit=$1
+  if ! unit_available "$unit"; then
+    echo "neoos-session-select: $unit not installed" >&2
+    return 1
+  fi
+  systemctl --user start "$unit"
+}
+
+# Plasma's own user units (plasma-kwin_wayland.service etc.) outlive
+# neoos-desktop.service and keep DRM master → gamescope paints black.
+stop_plasma_stack() {
+  local u
+  for u in \
+    plasma-plasmashell.service \
+    plasma-kwin_wayland.service \
+    plasma-ksmserver.service \
+    plasma-kded6.service \
+    plasma-polkit-agent.service \
+    plasma-powerdevil.service \
+    plasma-kactivitymanagerd.service \
+    plasma-xdg-desktop-portal-kde.service \
+    plasma-welcome.service \
+    "$DESKTOP_UNIT"; do
+    systemctl --user stop "$u" 2>/dev/null || true
+  done
+  local name
+  for name in \
+    kwin_wayland_wrapper kwin_wayland plasmashell startplasma-wayland \
+    plasma-keyboard plasma-welcome ksmserver kded6 \
+    polkit-kde-authentication-agent-1; do
+    pkill -9 -x "$name" 2>/dev/null || true
+  done
+  pkill -9 -f 'kwin_wayland' 2>/dev/null || true
+}
+
+stop_gamescope_stack() {
+  stop_unit "$GAMEMODE_UNIT"
+  pkill -9 -x gamescope-wl 2>/dev/null || true
+  pkill -9 -x gamescope 2>/dev/null || true
+  pkill -9 -f 'gamescope-session-plus' 2>/dev/null || true
+}
+
+# Wait until nothing holds /dev/dri/card0 (or timeout).
+wait_drm_free() {
+  local n=0
+  while ((n < 10)); do
+    if ! fuser /dev/dri/card0 >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 0.2
+    n=$((n + 1))
+  done
+
+  # Last resort: kill whoever still holds the card.
+  fuser -k /dev/dri/card0 >/dev/null 2>&1 || true
+  sleep 0.3
+}
+
+# Re-exec under systemd --user so tearing down gamescope/Plasma cannot kill
+# this script mid-switch (NeoStation invokes us from inside Game Mode).
+ensure_detached() {
+  local target=$1
+  if [[ "${NEOOS_SESSION_SWITCH_INNER:-0}" == 1 ]]; then
+    return 0
+  fi
+  if [[ -z "${XDG_RUNTIME_DIR:-}" ]] || ! command -v systemd-run >/dev/null 2>&1; then
+    return 0
+  fi
+  local self
+  self=$(command -v neoos-session-select 2>/dev/null || realpath "$0")
+  # Replace any prior queued switch; ignore failure if unit never existed.
+  systemctl --user reset-failed "neoos-switch-${target}.service" 2>/dev/null || true
+  systemctl --user stop "neoos-switch-${target}.service" 2>/dev/null || true
+  systemd-run --user --collect \
+    --unit="neoos-switch-${target}.service" \
+    --property=Type=oneshot \
+    --property=KillMode=process \
+    --setenv=NEOOS_SESSION_SWITCH_INNER=1 \
+    --setenv=XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
+    --setenv=DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=${XDG_RUNTIME_DIR}/bus}" \
+    --setenv=HOME="${HOME:-/home/neoos}" \
+    --setenv=PATH="${PATH:-/usr/local/bin:/usr/bin}" \
+    "$self" "$target"
+  echo "queued=$target"
+  exit 0
+}
+
+# Immediate switch (SteamOS-shaped): stop the other session, start the target.
 request_switch() {
   local target=$1
+  ensure_detached "$target"
+
   mkdir -p "$CONF_DIR" "$RUNTIME_DIR"
   printf '%s\n' "$target" >"$PENDING_FILE"
   printf '%s\n' "$target" >"$RUNTIME_DIR/pending-session"
 
   case "$target" in
-    gamemode)
-      # Prefer dedicated gamescope session unit when installed.
-      if systemctl --user --quiet is-enabled neoos-gamemode.service 2>/dev/null \
-        || systemctl --user cat neoos-gamemode.service &>/dev/null; then
-        systemctl --user start neoos-gamemode.service && return 0
-      fi
-      ;;
-    desktop)
-      if command -v startplasma-wayland >/dev/null 2>&1; then
-        # Leaving Game Mode: stop gamescope session if running, then ask for plasma.
-        systemctl --user stop neoos-gamemode.service 2>/dev/null || true
-      fi
-      ;;
+  gamemode)
+    stop_plasma_stack
+    # Explicit: helper can be left running if started outside neoos-desktop.
+    stop_unit neoos-gamepad-desktop.service
+    stop_unit neoos-gamepad-mouse.service
+    wait_drm_free
+    start_unit "$GAMEMODE_UNIT"
+    ;;
+  desktop)
+    if ! command -v startplasma-wayland >/dev/null 2>&1; then
+      echo "neoos-session-select: Plasma not installed (need NEOOS_DESKTOP=1 or plasma-desktop)" >&2
+      return 1
+    fi
+    # Start Plasma first (Conflicts= stops neoos-gamemode). Only then reap
+    # leftover gamescope processes — never pkill before desktop is up when we
+    # were launched from inside Game Mode (that used to abort the switch).
+    start_unit "$DESKTOP_UNIT"
+    stop_gamescope_stack
+    wait_drm_free
+    ;;
+  *)
+    return 1
+    ;;
   esac
 
-  # Soft hint for SDDM/autologin wrappers that read pending-session.
-  echo "pending=$target"
-  echo "Wrote $PENDING_FILE — log out/in or reboot if the session did not switch."
+  clear_pending
+  echo "switched=$target"
+}
+
+# Called once at user default.target (neoos-session-boot.service).
+boot_default() {
+  local target
+  target=$(current_default)
+  case "$target" in
+  desktop)
+    if command -v startplasma-wayland >/dev/null 2>&1; then
+      request_switch desktop
+      return
+    fi
+    echo "neoos-session-select: default=desktop but Plasma missing; falling back to gamemode" >&2
+    request_switch gamemode
+    ;;
+  *)
+    request_switch gamemode
+    ;;
+  esac
 }
 
 cmd=${1:-status}
 case "$cmd" in
-  gamemode|desktop)
-    request_switch "$cmd"
-    ;;
-  status)
-    pending=""
-    [[ -f "$PENDING_FILE" ]] && pending=$(tr -d '[:space:]' <"$PENDING_FILE")
-    echo "default=$(current_default)"
-    echo "pending=${pending:-none}"
-    ;;
-  set-default)
-    [[ $# -eq 2 ]] || usage
-    case "$2" in
-      gamemode|desktop) set_default "$2" ;;
-      *) usage ;;
-    esac
-    ;;
-  *)
-    usage
-    ;;
+gamemode | desktop)
+  request_switch "$cmd"
+  ;;
+boot)
+  boot_default
+  ;;
+status)
+  pending=""
+  [[ -f "$PENDING_FILE" ]] && pending=$(tr -d '[:space:]' <"$PENDING_FILE")
+  echo "default=$(current_default)"
+  echo "pending=${pending:-none}"
+  if systemctl --user is-active --quiet "$GAMEMODE_UNIT" 2>/dev/null; then
+    echo "active=gamemode"
+  elif systemctl --user is-active --quiet "$DESKTOP_UNIT" 2>/dev/null; then
+    echo "active=desktop"
+  else
+    echo "active=none"
+  fi
+  ;;
+set-default)
+  [[ $# -eq 2 ]] || usage
+  case "$2" in
+  gamemode | desktop) set_default "$2" ;;
+  *) usage ;;
+  esac
+  ;;
+*)
+  usage
+  ;;
 esac

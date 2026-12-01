@@ -1,0 +1,13 @@
+[Unit]
+Description=NeoOS Snapdragon Sensor Core (gyro) FastRPC listener
+After=local-fs.target neoos-android-dsp.mount neoos-soc0-overlay.service
+Wants=neoos-android-dsp.mount neoos-soc0-overlay.service
+Before=inputplumber.service
+
+[Service]
+ExecStart=/usr/libexec/neoos/neoos-ssc
+# Sensors PD cannot safely attach twice in one boot.
+Restart=no
+
+[Install]
+WantedBy=multi-user.target

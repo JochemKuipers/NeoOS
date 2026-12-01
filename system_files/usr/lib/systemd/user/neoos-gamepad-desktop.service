@@ -1,0 +1,18 @@
+[Unit]
+Description=NeoOS Steam-like desktop controller (mouse/keys, toggleable)
+# BindsTo: must not outlive Plasma — in Game Mode it injects arrow keys and
+# NeoStation sees dpad + keys (every press skips a settings row).
+BindsTo=neoos-desktop.service
+PartOf=neoos-desktop.service
+After=neoos-desktop.service
+Conflicts=neoos-gamemode.service
+ConditionPathExists=/usr/libexec/neoos/neoos-gamepad-desktop
+
+[Service]
+Type=simple
+ExecStart=/usr/libexec/neoos/neoos-gamepad-desktop
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=neoos-desktop.service

@@ -1,6 +1,7 @@
 [Desktop Entry]
 Name=NeoOS Game Mode
 Comment=NeoStation in gamescope
-Exec=/usr/bin/neoos-session-select gamemode
+Exec=/usr/bin/gamescope-session-plus neoos
+TryExec=/usr/bin/gamescope-session-plus
 Type=Application
 DesktopNames=NeoOS

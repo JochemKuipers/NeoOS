@@ -37,7 +37,11 @@ gets audio until a dedicated session user is default.
 
 Dolphin emu, Azahar, melonDS/RA NDS, Flycast, MangoHud, Heroic, Steam,
 cifs-utils, nfs-utils, rclone, OpenSSH (**off**), krdp (**off**),
-Tailscale (**off**), Discover/Flatpak, RGB helpers.
+Tailscale (**off**), RGB helpers.
+
+Desktop (`NEOOS_DESKTOP=1`): Plasma + `kscreen` / `plasma-nm` / `bluedevil` /
+Discover + Flatpak (Flathub) for **user apps** — NeoStation session stays
+native RPM.
 
 ## Later / optional
 

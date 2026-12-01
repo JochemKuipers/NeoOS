@@ -1,0 +1,14 @@
+[Unit]
+Description=NeoOS gamepad desktop (compat alias)
+# Prefer neoos-gamepad-desktop.service — this unit only exists so old Wants= still resolve.
+ConditionPathExists=/usr/libexec/neoos/neoos-gamepad-desktop
+Conflicts=neoos-gamepad-desktop.service neoos-gamemode.service
+
+[Service]
+Type=simple
+ExecStart=/usr/libexec/neoos/neoos-gamepad-desktop
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=neoos-desktop.service

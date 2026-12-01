@@ -38,7 +38,18 @@ RUN dnf -y install \
       mesa-dri-drivers mesa-vulkan-drivers \
       gtk3 \
       google-noto-sans-vf-fonts google-noto-sans-cjk-vf-fonts \
-      && if [ "$NEOOS_DESKTOP" = "1" ]; then dnf -y install plasma-desktop; fi \
+      && if [ "$NEOOS_DESKTOP" = "1" ]; then \
+           dnf -y install plasma-desktop plasma-workspace plasma-workspace-wayland \
+             dbus-daemon kscreen \
+             plasma-nm NetworkManager-wifi \
+             bluedevil bluez \
+             powerdevil \
+             kinfocenter plasma-systemmonitor \
+             dolphin konsole spectacle \
+             plasma-discover plasma-discover-flatpak plasma-discover-notifier \
+             flatpak flatpak-kcm \
+             python3-evdev; \
+         fi \
       && dnf clean all \
       && systemctl mask getty@tty1.service \
       && chmod 755 /usr/bin/neoos-session-select \
@@ -78,7 +89,9 @@ RUN ln -sfn ../usr/lib/os-release /etc/os-release \
 # Appliance login user — password set in Game Mode OOBE (no shared default).
 RUN mkdir -p /var/home/neoos \
       && if ! id -u neoos >/dev/null 2>&1; then \
-           useradd -M -d /var/home/neoos -G wheel neoos ; \
+           useradd -M -d /var/home/neoos -G wheel,video,render,input,seat neoos ; \
+         else \
+           usermod -aG video,render,input,seat neoos ; \
          fi \
       && chown -R neoos:neoos /var/home/neoos \
       && passwd -l neoos || true

@@ -1,0 +1,69 @@
+#!/bin/bash
+# Snapdragon Sensor Core FastRPC listener (Armada-style).
+# Serves per-board sensor registry + Android dsp_a skels to the ADSP sensors PD.
+set -euo pipefail
+
+DEVICE_ID="${NEOOS_SSC_DEVICE_ID:-ayn-odin-2}"
+GYRO_ON="${NEOOS_GYRO:-1}"
+root="/usr/share/neoos/ssc/${DEVICE_ID}"
+[ -d "$root" ] || root="/usr/share/armada/ssc/${DEVICE_ID}"
+supported=0
+[ -d "$root" ] && supported=1
+
+if [ "${1:-}" = env ]; then
+	enabled=0
+	[ "$supported" = 1 ] && [ "$GYRO_ON" = 1 ] && enabled=1
+	mkdir -p /run/neoos /run/armada
+	echo "INPUTPLUMBER_FASTRPC=$enabled" > /run/neoos/gyro.env
+	cp -f /run/neoos/gyro.env /run/armada/gyro.env
+	exit 0
+fi
+
+[ "$supported" = 1 ] || exit 0
+
+mkdir -p /run/android-dsp
+if ! findmnt -n /run/android-dsp >/dev/null 2>&1; then
+	mount -o ro /dev/disk/by-partlabel/dsp_a /run/android-dsp
+fi
+
+state=/run/neoos/ssc
+rm -rf "$state"
+mkdir -p "$state"
+cp -a "$root/." "$state/"
+
+# Prefer concrete socinfo files (mainline sysfs lacks platform_* attrs).
+rm -f "$state/socinfo"
+mkdir -p "$state/socinfo"
+if [ -d /run/neoos/soc0 ]; then
+	cp -a /run/neoos/soc0/. "$state/socinfo/"
+else
+	for f in family machine revision serial_number soc_id; do
+		[ -f "/sys/devices/soc0/$f" ] && cp "/sys/devices/soc0/$f" "$state/socinfo/$f"
+	done
+	printf "%s" "MTP" >"$state/socinfo/hw_platform"
+	printf "%s" "0" >"$state/socinfo/platform_subtype_id"
+	printf "%s" "65536" >"$state/socinfo/platform_version"
+	printf "%s" "0" >"$state/socinfo/platform_subtype"
+	printf "%s" "$(cat /sys/devices/soc0/soc_id 2>/dev/null || echo 603)" >"$state/socinfo/raw_id"
+fi
+
+# Vendor DSP libs (libsns_*) — Android mounts dsp_a on /vendor/dsp.
+rm -f "$state/dsp"
+ln -sfn /run/android-dsp "$state/dsp"
+# Some PDs ask for a bare json.lst name.
+ln -sfn sensors/config/json.lst "$state/json.lst"
+
+mkdir -p /run/armada /run/msm-firmware-loader
+ln -sfn "$state" /run/armada/ssc
+ln -sfn "$state" /run/msm-firmware-loader/hexagonrpc
+
+for _ in $(seq 60); do
+	for node in /dev/fastrpc-adsp /dev/fastrpc-adsp-secure; do
+		if [ -e "$node" ]; then
+			exec hexagonrpcd -f "$node" -d adsp -s -R "$state"
+		fi
+	done
+	sleep 1
+done
+echo "neoos-ssc: no ADSP FastRPC node" >&2
+exit 1

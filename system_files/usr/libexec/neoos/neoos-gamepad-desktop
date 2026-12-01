@@ -1,0 +1,398 @@
+#!/usr/bin/python3
+"""Steam-like desktop controller input for NeoOS Plasma.
+
+Modes (toggle with Select + Start, hold ~0.4s):
+  desktop — L-stick mouse, face/bumpers/dpad → mouse buttons & keys
+  gamepad — ungrab so apps see the controller (with gyro via InputPlumber)
+
+Prefers InputPlumber's "Microsoft X-Box One Elite 2 pad" (pad+paddles+SSC gyro).
+Falls back to grabbing the physical AYN pad when InputPlumber is absent.
+"""
+from __future__ import annotations
+
+import os
+import select
+import subprocess
+import sys
+import time
+
+from evdev import AbsInfo, InputDevice, UInput, ecodes, list_devices
+
+DEADZONE = float(os.environ.get("NEOOS_GPAD_MOUSE_DEADZONE", "0.18"))
+SPEED = float(os.environ.get("NEOOS_GPAD_MOUSE_SPEED", "900"))
+SCROLL_SPEED = float(os.environ.get("NEOOS_GPAD_SCROLL_SPEED", "8"))
+POLL_HZ = float(os.environ.get("NEOOS_GPAD_MOUSE_HZ", "125"))
+TOGGLE_HOLD = float(os.environ.get("NEOOS_GPAD_MODE_HOLD", "0.4"))
+TRIGGER_CLICK = float(os.environ.get("NEOOS_GPAD_TRIGGER_CLICK", "0.55"))
+MODE_FILE = os.environ.get(
+    "NEOOS_GPAD_MODE_FILE",
+    f"{os.environ.get('XDG_RUNTIME_DIR', '/tmp')}/neoos-gamepad-mode",
+)
+
+DESKTOP_NAME = "NeoOS Gamepad Desktop"
+IP_PAD_NAMES = (
+    "Microsoft X-Box One Elite 2 pad",
+    "Microsoft X-Box One Elite pad",
+)
+RAW_PAD_NAMES = ("AYN Odin2 Gamepad", "AYN Odin 2 Gamepad")
+
+# Xbox-layout face map (InputPlumber target). Physical Odin 2 is Nintendo-labeled;
+# IP already remaps so BTN_SOUTH is the A action.
+KEY_MAP_XBOX = {
+    ecodes.BTN_SOUTH: ecodes.BTN_LEFT,  # A
+    ecodes.BTN_EAST: ecodes.BTN_RIGHT,  # B
+    ecodes.BTN_WEST: ecodes.KEY_ENTER,  # X
+    ecodes.BTN_NORTH: ecodes.KEY_ESC,  # Y
+    ecodes.BTN_TL: ecodes.KEY_BACK,
+    ecodes.BTN_TR: ecodes.KEY_FORWARD,
+    ecodes.BTN_MODE: ecodes.KEY_LEFTMETA,
+    ecodes.BTN_THUMBL: ecodes.BTN_LEFT,
+    ecodes.BTN_THUMBR: ecodes.BTN_RIGHT,
+    ecodes.BTN_TRIGGER_HAPPY1: ecodes.BTN_SIDE,
+    ecodes.BTN_TRIGGER_HAPPY2: ecodes.BTN_EXTRA,
+}
+
+# Nintendo physical map for raw rsinput fallback (no InputPlumber).
+KEY_MAP_NINTENDO = {
+    ecodes.BTN_EAST: ecodes.BTN_LEFT,  # A
+    ecodes.BTN_SOUTH: ecodes.BTN_RIGHT,  # B
+    ecodes.BTN_NORTH: ecodes.KEY_ENTER,  # X
+    ecodes.BTN_WEST: ecodes.KEY_ESC,  # Y
+    ecodes.BTN_TL: ecodes.KEY_BACK,
+    ecodes.BTN_TR: ecodes.KEY_FORWARD,
+    ecodes.BTN_MODE: ecodes.KEY_LEFTMETA,
+    ecodes.BTN_THUMBL: ecodes.BTN_LEFT,
+    ecodes.BTN_THUMBR: ecodes.BTN_RIGHT,
+    ecodes.BTN_DPAD_UP: ecodes.KEY_UP,
+    ecodes.BTN_DPAD_DOWN: ecodes.KEY_DOWN,
+    ecodes.BTN_DPAD_LEFT: ecodes.KEY_LEFT,
+    ecodes.BTN_DPAD_RIGHT: ecodes.KEY_RIGHT,
+    ecodes.BTN_C: ecodes.BTN_SIDE,
+    ecodes.BTN_Z: ecodes.BTN_EXTRA,
+}
+
+TOGGLE_COMBO = (ecodes.BTN_SELECT, ecodes.BTN_START)
+
+
+def find_pad() -> tuple[InputDevice, dict[int, int], str]:
+    """Return (device, key_map, kind) preferring InputPlumber's composite."""
+    devices = [InputDevice(p) for p in list_devices()]
+    for d in devices:
+        if d.name in IP_PAD_NAMES:
+            return d, KEY_MAP_XBOX, "inputplumber"
+    for d in devices:
+        if d.name in RAW_PAD_NAMES or d.name.endswith("Odin2 Gamepad"):
+            if d.name == DESKTOP_NAME:
+                continue
+            return d, KEY_MAP_NINTENDO, "raw"
+    raise LookupError("no gamepad found")
+
+
+def axis_norm(info: AbsInfo, value: int) -> float:
+    mid = (info.min + info.max) / 2.0
+    half = max((info.max - info.min) / 2.0, 1.0)
+    v = (value - mid) / half
+    if abs(v) < DEADZONE:
+        return 0.0
+    sign = 1.0 if v > 0 else -1.0
+    return sign * (abs(v) - DEADZONE) / (1.0 - DEADZONE)
+
+
+def trigger_norm(info: AbsInfo, value: int) -> float:
+    span = max(info.max - info.min, 1)
+    return max(0.0, min(1.0, (value - info.min) / span))
+
+
+def notify(title: str, body: str) -> None:
+    try:
+        subprocess.run(
+            ["notify-send", "--app-name=NeoOS", "-u", "low", title, body],
+            check=False,
+            timeout=2,
+        )
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        pass
+
+
+def write_mode(mode: str) -> None:
+    try:
+        with open(MODE_FILE, "w", encoding="utf-8") as f:
+            f.write(mode + "\n")
+    except OSError:
+        pass
+
+
+def main() -> int:
+    # Wait briefly for InputPlumber's target at desktop session start.
+    pad = None
+    key_map: dict[int, int] = KEY_MAP_XBOX
+    kind = "raw"
+    for _ in range(50):
+        try:
+            pad, key_map, kind = find_pad()
+            if kind == "inputplumber" or _ > 20:
+                break
+        except LookupError:
+            pass
+        time.sleep(0.1)
+    if pad is None:
+        try:
+            pad, key_map, kind = find_pad()
+        except LookupError:
+            print("neoos-gamepad-desktop: no pad found", file=sys.stderr)
+            return 1
+
+    caps = pad.capabilities(verbose=False, absinfo=True)
+    abs_map = dict(caps.get(ecodes.EV_ABS, []))
+    if ecodes.ABS_X not in abs_map or ecodes.ABS_Y not in abs_map:
+        print("neoos-gamepad-desktop: pad missing ABS_X/Y", file=sys.stderr)
+        return 1
+
+    key_codes = sorted(
+        set(key_map.values())
+        | {
+            ecodes.BTN_LEFT,
+            ecodes.BTN_RIGHT,
+            ecodes.BTN_MIDDLE,
+            ecodes.BTN_SIDE,
+            ecodes.BTN_EXTRA,
+            ecodes.KEY_UP,
+            ecodes.KEY_DOWN,
+            ecodes.KEY_LEFT,
+            ecodes.KEY_RIGHT,
+        }
+    )
+    ui = UInput(
+        {
+            ecodes.EV_KEY: key_codes,
+            ecodes.EV_REL: [
+                ecodes.REL_X,
+                ecodes.REL_Y,
+                ecodes.REL_WHEEL,
+                ecodes.REL_HWHEEL,
+            ],
+        },
+        name=DESKTOP_NAME,
+        bustype=ecodes.BUS_VIRTUAL,
+    )
+
+    x_info = abs_map[ecodes.ABS_X]
+    y_info = abs_map[ecodes.ABS_Y]
+    rx_info = abs_map.get(ecodes.ABS_RX)
+    ry_info = abs_map.get(ecodes.ABS_RY)
+    z_info = abs_map.get(ecodes.ABS_Z)
+    rz_info = abs_map.get(ecodes.ABS_RZ)
+    hat_x = abs_map.get(ecodes.ABS_HAT0X)
+    hat_y = abs_map.get(ecodes.ABS_HAT0Y)
+
+    ax = {
+        code: 0
+        for code in (
+            ecodes.ABS_X,
+            ecodes.ABS_Y,
+            ecodes.ABS_RX,
+            ecodes.ABS_RY,
+            ecodes.ABS_Z,
+            ecodes.ABS_RZ,
+            ecodes.ABS_HAT0X,
+            ecodes.ABS_HAT0Y,
+        )
+    }
+    for code in list(ax):
+        if code in abs_map:
+            try:
+                ax[code] = pad.absinfo(code).value
+            except (OSError, AttributeError):
+                pass
+
+    btn_state: dict[int, int] = {}
+    injected_down: set[int] = set()
+    hat_keys_down: set[int] = set()
+    l2_click = r2_click = False
+    mode = "desktop"
+    combo_since: float | None = None
+    grabbed = False
+
+    def set_grab(want: bool) -> None:
+        nonlocal grabbed
+        if want == grabbed:
+            return
+        try:
+            if want:
+                pad.grab()
+            else:
+                pad.ungrab()
+            grabbed = want
+        except OSError as e:
+            print(f"neoos-gamepad-desktop: grab={want} failed: {e}", file=sys.stderr)
+
+    def release_injected() -> None:
+        nonlocal l2_click, r2_click
+        for code in list(injected_down):
+            ui.write(ecodes.EV_KEY, code, 0)
+        for code in list(hat_keys_down):
+            ui.write(ecodes.EV_KEY, code, 0)
+        if injected_down or hat_keys_down:
+            ui.syn()
+        injected_down.clear()
+        hat_keys_down.clear()
+        l2_click = r2_click = False
+
+    def inject_key(code: int, pressed: bool) -> None:
+        val = 1 if pressed else 0
+        if pressed:
+            injected_down.add(code)
+        else:
+            injected_down.discard(code)
+        ui.write(ecodes.EV_KEY, code, val)
+        ui.syn()
+
+    def sync_hat_keys() -> None:
+        want: set[int] = set()
+        if hat_x is not None:
+            if ax[ecodes.ABS_HAT0X] < 0:
+                want.add(ecodes.KEY_LEFT)
+            elif ax[ecodes.ABS_HAT0X] > 0:
+                want.add(ecodes.KEY_RIGHT)
+        if hat_y is not None:
+            if ax[ecodes.ABS_HAT0Y] < 0:
+                want.add(ecodes.KEY_UP)
+            elif ax[ecodes.ABS_HAT0Y] > 0:
+                want.add(ecodes.KEY_DOWN)
+        for code in hat_keys_down - want:
+            ui.write(ecodes.EV_KEY, code, 0)
+        for code in want - hat_keys_down:
+            ui.write(ecodes.EV_KEY, code, 1)
+        if want != hat_keys_down:
+            ui.syn()
+            hat_keys_down.clear()
+            hat_keys_down.update(want)
+
+    def enter_mode(new_mode: str) -> None:
+        nonlocal mode
+        if new_mode == mode:
+            return
+        release_injected()
+        mode = new_mode
+        write_mode(mode)
+        if mode == "desktop":
+            set_grab(True)
+            notify("Controller", "Desktop input (Select+Start to use gamepad)")
+            print("neoos-gamepad-desktop: mode=desktop", flush=True)
+        else:
+            set_grab(False)
+            notify("Controller", "Gamepad mode (Select+Start for desktop mouse)")
+            print("neoos-gamepad-desktop: mode=gamepad", flush=True)
+
+    set_grab(True)
+    write_mode(mode)
+    print(
+        f"neoos-gamepad-desktop: using {pad.path} ({pad.name}) via={kind} mode={mode}",
+        flush=True,
+    )
+    notify("Controller", "Desktop input — Select+Start toggles gamepad")
+
+    period = 1.0 / max(POLL_HZ, 30.0)
+    last = time.monotonic()
+
+    try:
+        while True:
+            r, _, _ = select.select([pad.fd], [], [], period)
+            if r:
+                for ev in pad.read():
+                    if ev.type == ecodes.EV_ABS and ev.code in ax:
+                        ax[ev.code] = ev.value
+                        if (
+                            mode == "desktop"
+                            and ev.code in (ecodes.ABS_HAT0X, ecodes.ABS_HAT0Y)
+                        ):
+                            sync_hat_keys()
+                    elif ev.type == ecodes.EV_KEY:
+                        btn_state[ev.code] = ev.value
+                        if mode == "desktop" and ev.code in key_map:
+                            if ev.code in TOGGLE_COMBO and all(
+                                btn_state.get(c, 0) for c in TOGGLE_COMBO
+                            ):
+                                continue
+                            inject_key(key_map[ev.code], bool(ev.value))
+
+            if all(btn_state.get(c, 0) for c in TOGGLE_COMBO):
+                if combo_since is None:
+                    combo_since = time.monotonic()
+                elif time.monotonic() - combo_since >= TOGGLE_HOLD:
+                    enter_mode("gamepad" if mode == "desktop" else "desktop")
+                    while all(btn_state.get(c, 0) for c in TOGGLE_COMBO):
+                        r2, _, _ = select.select([pad.fd], [], [], 0.05)
+                        if not r2:
+                            continue
+                        for ev in pad.read():
+                            if ev.type == ecodes.EV_KEY:
+                                btn_state[ev.code] = ev.value
+                            elif ev.type == ecodes.EV_ABS and ev.code in ax:
+                                ax[ev.code] = ev.value
+                    combo_since = None
+                    release_injected()
+            else:
+                combo_since = None
+
+            if mode != "desktop":
+                last = time.monotonic()
+                continue
+
+            now = time.monotonic()
+            dt = now - last
+            if dt < period * 0.5:
+                continue
+            last = now
+
+            nx = axis_norm(x_info, ax[ecodes.ABS_X])
+            ny = axis_norm(y_info, ax[ecodes.ABS_Y])
+            dx = int(round(nx * SPEED * dt))
+            dy = int(round(ny * SPEED * dt))
+            moved = False
+            if dx:
+                ui.write(ecodes.EV_REL, ecodes.REL_X, dx)
+                moved = True
+            if dy:
+                ui.write(ecodes.EV_REL, ecodes.REL_Y, dy)
+                moved = True
+            if moved:
+                ui.syn()
+
+            if rx_info is not None and ry_info is not None:
+                sx = axis_norm(rx_info, ax[ecodes.ABS_RX])
+                sy = axis_norm(ry_info, ax[ecodes.ABS_RY])
+                wheel = int(round(-sy * SCROLL_SPEED * dt))
+                hwheel = int(round(sx * SCROLL_SPEED * dt))
+                scrolled = False
+                if wheel:
+                    ui.write(ecodes.EV_REL, ecodes.REL_WHEEL, wheel)
+                    scrolled = True
+                if hwheel:
+                    ui.write(ecodes.EV_REL, ecodes.REL_HWHEEL, hwheel)
+                    scrolled = True
+                if scrolled:
+                    ui.syn()
+
+            if z_info is not None:
+                pressed = trigger_norm(z_info, ax[ecodes.ABS_Z]) >= TRIGGER_CLICK
+                if pressed != l2_click:
+                    l2_click = pressed
+                    inject_key(ecodes.BTN_LEFT, pressed)
+            if rz_info is not None:
+                pressed = trigger_norm(rz_info, ax[ecodes.ABS_RZ]) >= TRIGGER_CLICK
+                if pressed != r2_click:
+                    r2_click = pressed
+                    inject_key(ecodes.BTN_RIGHT, pressed)
+
+    except KeyboardInterrupt:
+        return 0
+    finally:
+        release_injected()
+        set_grab(False)
+        ui.close()
+        pad.close()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

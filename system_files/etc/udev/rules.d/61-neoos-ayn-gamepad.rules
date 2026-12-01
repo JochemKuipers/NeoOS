@@ -1,0 +1,5 @@
+# Belt-and-suspenders after hwdb: keep Odin pads out of libinput pointer class.
+KERNEL=="event*", ATTRS{name}=="AYN Odin2 Gamepad", \
+  ENV{ID_INPUT_MOUSE}="0", ENV{ID_INPUT_JOYSTICK}="1", ENV{.INPUT_CLASS}="joystick"
+KERNEL=="event*", ATTRS{name}=="AYN Odin 2 Gamepad", \
+  ENV{ID_INPUT_MOUSE}="0", ENV{ID_INPUT_JOYSTICK}="1", ENV{.INPUT_CLASS}="joystick"

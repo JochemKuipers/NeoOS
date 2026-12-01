@@ -1,0 +1,23 @@
+# AYN pads advertise enough BTN_* bits that udev input_id classes them as a
+# mouse. Libinput then maps ABS stick axes to absolute cursor position in
+# Plasma. Force joystick; neoos-gamepad-desktop keeps the node grabbed and
+# exposes "NeoOS Virtual Gamepad" for apps in gamepad mode.
+id-input:name:AYN Odin2 Gamepad:*
+ ID_INPUT_MOUSE=0
+ ID_INPUT_JOYSTICK=1
+
+id-input:name:AYN Odin 2 Gamepad:*
+ ID_INPUT_MOUSE=0
+ ID_INPUT_JOYSTICK=1
+
+id-input:name:NeoOS Virtual Gamepad:*
+ ID_INPUT_MOUSE=0
+ ID_INPUT_JOYSTICK=1
+
+id-input:name:NeoOS Virtual Gamepad Motion Sensors:*
+ ID_INPUT_MOUSE=0
+ ID_INPUT_ACCELEROMETER=1
+
+id-input:name:gpio-keys-paddles:*
+ ID_INPUT_MOUSE=0
+ ID_INPUT_JOYSTICK=1

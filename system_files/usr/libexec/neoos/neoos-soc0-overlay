@@ -1,0 +1,21 @@
+#!/bin/bash
+# Provide Android-like /sys/devices/soc0 attrs missing from mainline sysfs.
+# The ADSP sensors PD opens these as absolute paths via hexagonrpcd.
+set -euo pipefail
+
+base=/run/neoos/soc0
+mkdir -p "$base"
+for f in family machine revision serial_number soc_id; do
+	if [ -f "/sys/devices/soc0/$f" ]; then
+		cp "/sys/devices/soc0/$f" "$base/$f" || true
+	fi
+done
+printf "%s" "MTP" >"$base/hw_platform"
+printf "%s" "0" >"$base/platform_subtype_id"
+printf "%s" "65536" >"$base/platform_version"
+printf "%s" "0" >"$base/platform_subtype"
+printf "%s" "$(cat /sys/devices/soc0/soc_id 2>/dev/null || echo 603)" >"$base/raw_id"
+
+if ! findmnt -n /sys/devices/soc0 2>/dev/null | grep -q /run/neoos/soc0; then
+	mount --bind "$base" /sys/devices/soc0
+fi

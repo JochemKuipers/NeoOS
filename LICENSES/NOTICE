@@ -31,6 +31,13 @@ modem subsystems may be redistributed only under the terms of their
 respective Qualcomm / Linux-firmware licenses. They are **not free software**.
 Listed in `docs/THIRD_PARTY.md` when pinned.
 
+## Qualcomm Snapdragon Sensor Core (SSC) data
+
+Per-board sensor config/registry under `system_files/usr/share/neoos/ssc/`
+(and runtime copy from Android `dsp_a`) is proprietary Qualcomm / OEM data
+captured from stock Android, same approach as Armada’s `armada-ssc`. It is
+**not free software**; required for gyro/IMU via hexagonrpcd + InputPlumber.
+
 ## Valve / Steam
 
 Steam client and Valve trademarks are property of Valve Corporation.

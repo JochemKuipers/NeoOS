@@ -1,0 +1,3 @@
+#!/bin/bash
+# Compat wrapper — desktop controller lives in neoos-gamepad-desktop.
+exec /usr/libexec/neoos/neoos-gamepad-desktop "$@"
