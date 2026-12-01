@@ -38,6 +38,19 @@ Per-board sensor config/registry under `system_files/usr/share/neoos/ssc/`
 captured from stock Android, same approach as Armada’s `armada-ssc`. It is
 **not free software**; required for gyro/IMU via hexagonrpcd + InputPlumber.
 
+## InputPlumber / hexagonrpc / libssc RPMs
+
+`packages/rpms/` ships Armada-built aarch64 RPMs (GPL-3.0 components +
+Armada SSC patches on InputPlumber). Provenance and hashes in
+`packages/rpms/SOURCE.md`. Rebuild notes there when rebasing.
+
+## neoos-installer (Armada-derived)
+
+`packages/installer/neoos_installer_apply.py` is derived from Armada’s
+`armada-installer` (GPL). NeoOS rebrands partition labels (`NEOOS` /
+`NEOOS_BOOT` / `NEOOS_ROOT`) and wires OpenABL `/KERNEL` via
+`neoos-bootimg-update`. Upstream: https://github.com/armada-os/armada
+
 ## Valve / Steam
 
 Steam client and Valve trademarks are property of Valve Corporation.

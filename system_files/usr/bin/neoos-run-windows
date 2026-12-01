@@ -1,37 +1,145 @@
 #!/usr/bin/bash
 # Launch a registered Windows library entry via FEX + system Proton.
-# Usage: neoos-run-windows <id|/path/to.exe>
+# Usage: neoos-run-windows [--proton ge|cachy|PATH] <id|/path/to.exe>
 set -euo pipefail
 
-[[ $# -eq 1 ]] || { echo "Usage: $0 <id|exe>" >&2; exit 2; }
+PROTON_CHOICE="${NEOOS_PROTON_FLAVOR:-ge}"
+while [[ $# -gt 0 ]]; do
+	case "$1" in
+	--proton)
+		[[ $# -ge 2 ]] || {
+			echo "neoos-run-windows: --proton needs ge|cachy|PATH" >&2
+			exit 2
+		}
+		PROTON_CHOICE=$2
+		shift 2
+		;;
+	-h | --help)
+		echo "Usage: $0 [--proton ge|cachy|PATH] <id|exe>" >&2
+		exit 0
+		;;
+	--)
+		shift
+		break
+		;;
+	-*)
+		echo "unknown option: $1" >&2
+		exit 2
+		;;
+	*)
+		break
+		;;
+	esac
+done
+
+[[ $# -eq 1 ]] || {
+	echo "Usage: $0 [--proton ge|cachy|PATH] <id|exe>" >&2
+	exit 2
+}
 TARGET=$1
 META=""
 if [[ -f "$HOME/NeoOS/library/windows/${TARGET}.json" ]]; then
-  META="$HOME/NeoOS/library/windows/${TARGET}.json"
+	META="$HOME/NeoOS/library/windows/${TARGET}.json"
 elif [[ -e "$TARGET" ]]; then
-  PATH_IN=$(readlink -f "$TARGET")
-  PREFIX="${NEOOS_WINDOWS_PREFIX:-$HOME/NeoOS/prefixes/default}"
+	PATH_IN=$(readlink -f "$TARGET")
+	PREFIX="${NEOOS_WINDOWS_PREFIX:-$HOME/NeoOS/prefixes/default}"
 else
-  echo "unknown entry: $TARGET" >&2
-  exit 1
+	echo "unknown entry: $TARGET" >&2
+	exit 1
 fi
 
 if [[ -n "$META" ]]; then
-  eval "$(python3 -c "import json;d=json.load(open('$META'));print(f\"PATH_IN={d['path']!r}; PREFIX={d['prefix']!r}\")")"
+	# shellcheck disable=SC2046
+	eval "$(python3 -c "import json;d=json.load(open('$META'));print(f\"PATH_IN={d['path']!r}; PREFIX={d['prefix']!r}\")")"
 fi
 
-FEX="${NEOOS_FEX:-fex-emu}"
-PROTON="${NEOOS_PROTON:-/usr/share/neoos/proton/proton}"
+resolve_fex() {
+	if [[ -n "${NEOOS_FEX:-}" ]]; then
+		if [[ -x "$NEOOS_FEX" ]]; then
+			echo "$NEOOS_FEX"
+			return
+		fi
+		if command -v "$NEOOS_FEX" >/dev/null 2>&1; then
+			command -v "$NEOOS_FEX"
+			return
+		fi
+	fi
+	# Fedora package ships FEXInterpreter; some builds alias fex-emu.
+	local c
+	for c in FEXInterpreter fex-emu; do
+		if command -v "$c" >/dev/null 2>&1; then
+			command -v "$c"
+			return
+		fi
+	done
+	return 1
+}
+
+resolve_proton() {
+	local choice=$1
+	case "$choice" in
+	ge)
+		for p in \
+			/usr/share/neoos/proton/current/proton \
+			/usr/share/neoos/proton/GE-Proton*-aarch64/proton \
+			/usr/share/neoos/proton/GE-Proton*/proton \
+			"${HOME}/.local/share/neoos/proton/current/proton"; do
+			# shellcheck disable=SC2086
+			for hit in $p; do
+				[[ -x "$hit" ]] && {
+					echo "$hit"
+					return
+				}
+			done
+		done
+		;;
+	cachy)
+		for p in \
+			/usr/share/neoos/proton/cachy/proton \
+			/usr/share/neoos/proton/proton-cachyos*/proton \
+			"${HOME}/.local/share/neoos/proton/cachy/proton"; do
+			for hit in $p; do
+				[[ -x "$hit" ]] && {
+					echo "$hit"
+					return
+				}
+			done
+		done
+		;;
+	*)
+		if [[ -x "$choice" ]]; then
+			echo "$choice"
+			return
+		fi
+		if [[ -x "${choice}/proton" ]]; then
+			echo "${choice}/proton"
+			return
+		fi
+		;;
+	esac
+	if [[ -n "${NEOOS_PROTON:-}" && -x "${NEOOS_PROTON}" ]]; then
+		echo "$NEOOS_PROTON"
+		return
+	fi
+	return 1
+}
+
+FEX=$(resolve_fex) || {
+	echo "neoos-run-windows: FEX not installed (need fex-emu / FEXInterpreter)" >&2
+	exit 1
+}
+
 export WINEPREFIX="$PREFIX"
 export STEAM_COMPAT_DATA_PATH="$PREFIX"
 mkdir -p "$PREFIX"
 
-if [[ -x "$PROTON" ]]; then
-  exec "$FEX" "$PROTON" run "$PATH_IN"
+if PROTON=$(resolve_proton "$PROTON_CHOICE"); then
+	exec "$FEX" "$PROTON" run "$PATH_IN"
 fi
-# ponytail: fall back to wine if Proton package not installed yet
+
+# ponytail: wine fallback until Proton is staged (just fetch-proton-ge).
 if command -v wine64 >/dev/null; then
-  exec "$FEX" wine64 "$PATH_IN"
+	exec "$FEX" wine64 "$PATH_IN"
 fi
-echo "neoos-run-windows: no Proton/wine runtime (install neoos proton/fex packages)" >&2
+echo "neoos-run-windows: no Proton/wine runtime (run: just fetch-proton-ge; bake NEOOS_PROTON=1)" >&2
 exit 1

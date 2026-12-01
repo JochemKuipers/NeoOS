@@ -3,26 +3,89 @@
   "updated": "2026-12-01",
   "notes": "NEVRA/hash pins freeze after first Odin 2 smoke. Placeholders until then. gnome-keyring+libsecret required for NeoStation CredentialStore; PipeWire root drop-ins for lab uid-0 sessions.",
   "first_party": [
-    {"name": "neoos-neostation", "status": "linux-arm docker build in progress", "milestone": "M1"},
-    {"name": "neoos-host", "status": "planned", "milestone": "M1"},
-    {"name": "neoos-session-select", "status": "stub", "milestone": "M1"},
-    {"name": "neoos-run-windows", "status": "planned", "milestone": "M1"},
-    {"name": "neoos-import-windows", "status": "planned", "milestone": "M1"},
-    {"name": "neoos-imager", "status": "planned", "milestone": "M2"},
-    {"name": "neoos-installer", "status": "stub", "milestone": "M3"},
-    {"name": "neoos-bootimg-update", "status": "stub", "milestone": "M2"},
-    {"name": "mk-neoos-bootimg", "status": "stub", "milestone": "M2"}
+    {
+      "name": "neoos-neostation",
+      "status": "linux-arm docker build in progress",
+      "milestone": "M1"
+    },
+    {
+      "name": "neoos-host",
+      "status": "planned",
+      "milestone": "M1"
+    },
+    {
+      "name": "neoos-session-select",
+      "status": "stub",
+      "milestone": "M1"
+    },
+    {
+      "name": "neoos-run-windows",
+      "status": "planned",
+      "milestone": "M1"
+    },
+    {
+      "name": "neoos-import-windows",
+      "status": "planned",
+      "milestone": "M1"
+    },
+    {
+      "name": "neoos-imager",
+      "status": "planned",
+      "milestone": "M2"
+    },
+    {
+      "name": "neoos-installer",
+      "status": "lab-apply",
+      "milestone": "M3"
+    },
+    {
+      "name": "neoos-bootimg-update",
+      "status": "stub",
+      "milestone": "M2"
+    },
+    {
+      "name": "mk-neoos-bootimg",
+      "status": "stub",
+      "milestone": "M2"
+    }
   ],
   "runtime_pins": {
-    "fex": {"version": null, "source": "TBD — match Armada/Pocknix at bring-up"},
-    "proton_ge_aarch64": {"version": null, "tarball": "GE-Proton*-aarch64.tar.gz"},
-    "proton_cachyos": {"version": null, "note": "CachyOS Proton 11 lineage preferred by Armada"},
-    "mesa_turnip": {"nevr": null},
+    "fex": {
+      "version": "2604-1.fc44",
+      "source": "Fedora updates (fex-emu + rootfs-fedora + thunks); Armada builds 2611.1 \u2014 revisit",
+      "binary": "FEXInterpreter"
+    },
+    "proton_ge_aarch64": {
+      "version": "GE-Proton11-16",
+      "tarball": "GE-Proton11-16-aarch64.tar.gz",
+      "fetch": "just fetch-proton-ge",
+      "image_arg": "NEOOS_PROTON=1"
+    },
+    "proton_cachyos": {
+      "version": null,
+      "note": "CachyOS Proton 11 lineage preferred by Armada \u2014 after GE smoke"
+    },
+    "mesa_turnip": {
+      "nevr": null
+    },
     "linux_neoos": {
       "version": "7.2.6",
-      "provenance": "Armada 20261109 extract (sha256 5e27e294…); lineage ROCKNIX SM8550 — see vendor/linux-neoos/SOURCE.txt",
+      "provenance": "Armada 20261109 extract (sha256 5e27e294\u2026); lineage ROCKNIX SM8550 \u2014 see vendor/linux-neoos/SOURCE.txt",
       "dts": "qcs8550-ayn-odin2.dts",
       "note": "Pinned Image+modules under vendor/linux-neoos/; rebuild from ROCKNIX tree later"
+    },
+    "inputplumber": {
+      "nevr": "inputplumber-0.83.0-1.fc44.armada",
+      "sha256": "dc281d95e6a13a0636db6dcb56a459814be98c4add1c15064ae3dad1d4257d0d",
+      "note": "Armada SSC FastRPC patches; upstream PR 590 still open \u2014 see packages/rpms/SOURCE.md"
+    },
+    "hexagonrpc": {
+      "nevr": "hexagonrpc-0.5.0-1.102302.fc44.armada",
+      "sha256": "f6dc2165364197330dae7f44edefab9dc1f3005d8f60fe29525cc82f9ae028f0"
+    },
+    "libssc": {
+      "nevr": "libssc-0.4.4-1.102302.fc44.armada",
+      "sha256": "e13058b67be4eb6e776e2d3f7476271d44c78d1ae7bec4976cb4557b1c1eb787"
     }
   },
   "mvp": [
@@ -35,6 +98,8 @@
     "gnome-keyring",
     "libsecret",
     "inputplumber",
+    "hexagonrpc",
+    "libssc",
     "NetworkManager",
     "NetworkManager-wifi",
     "wpa_supplicant",

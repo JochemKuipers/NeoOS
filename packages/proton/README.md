@@ -1,4 +1,4 @@
 # Proton ARM64 packaging
 
-Ship GE-Proton aarch64 and CachyOS Proton 11 lineage; selectable via
-`neoos-run-windows --proton ge|cachy`. Pins after device smoke (ADR 0005).
+See [`SOURCE.md`](SOURCE.md). Fetch GE aarch64 with `just fetch-proton-ge`.
+Selectable via `neoos-run-windows --proton ge|cachy` (ADR 0005).

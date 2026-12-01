@@ -24,13 +24,28 @@ build-neostation:
 build-neostation-arm:
     packages/neostation/build-linux-arm.sh
 
+# Cross-build neoos-osk → packages/neoos-osk/dist/aarch64/ (Containerfile COPY)
+build-osk-arm:
+    #!/usr/bin/bash
+    set -euo pipefail
+    cd packages/neoos-osk
+    cargo build --release --target aarch64-unknown-linux-gnu
+    mkdir -p dist/aarch64
+    install -m755 target/aarch64-unknown-linux-gnu/release/neoos-osk dist/aarch64/neoos-osk
+    echo "staged packages/neoos-osk/dist/aarch64/neoos-osk ($(du -h dist/aarch64/neoos-osk | cut -f1))"
+
+# Download pinned GE-Proton aarch64 into packages/proton/dist (gitignored)
+fetch-proton-ge:
+    bash tools/image/fetch-proton-ge.sh
+
 # Copy out/neostation/bundle → packages/neostation/bundle for Containerfile
+# Prefer `just rebuild-frontends` — this alone does not compile.
 stage-neostation-bundle:
     #!/usr/bin/bash
     set -euo pipefail
     src=out/neostation/bundle
     dst=packages/neostation/bundle
-    test -x "$src/neostation" || { echo "missing $src — run just build-neostation-arm or just pull-neostation-kirby" >&2; exit 1; }
+    test -x "$src/neostation" || { echo "missing $src — run just rebuild-frontends" >&2; exit 1; }
     rm -rf "$dst"
     mkdir -p "$(dirname "$dst")"
     cp -a "$src" "$dst"
@@ -38,6 +53,8 @@ stage-neostation-bundle:
 
 # Native Flutter linux-arm64 on Kirby lab tablet (see docs/dev/AARCH64_BUILDER.md)
 kirby := env("NEOOS_KIRBY", "jochem@192.168.7.2")
+# kirby (default, fast) | qemu (docker build-linux-arm.sh)
+neostation-builder := env("NEOOS_NEOSTATION_BUILD", "kirby")
 
 pull-neostation-kirby:
     #!/usr/bin/bash
@@ -53,8 +70,31 @@ pull-neostation-kirby:
     tar -C out/neostation -xzf /tmp/neostation-arm64-bundle.tgz
     just stage-neostation-bundle
     echo "bundle ready under packages/neostation/bundle"
+
+# Recompile NeoStation + OSK into Containerfile staging dirs (required before image bake).
+# ponytail: drop once CI publishes signed arm64 release artifacts we can pin.
+rebuild-frontends: build-osk-arm
+    #!/usr/bin/bash
+    set -euo pipefail
+    case "{{neostation-builder}}" in
+      kirby)
+        just pull-neostation-kirby
+        ;;
+      qemu)
+        just build-neostation-arm
+        just stage-neostation-bundle
+        ;;
+      *)
+        echo "NEOOS_NEOSTATION_BUILD must be kirby or qemu (got {{neostation-builder}})" >&2
+        exit 1
+        ;;
+    esac
+    test -x packages/neoos-osk/dist/aarch64/neoos-osk
+    test -x packages/neostation/bundle/neostation
+    echo "rebuild-frontends ok (osk + neostation staged)"
+
 # Build bootc container (docker buildx + qemu on amd64 — keep slim; Plasma = NEOOS_DESKTOP=1)
-build-image: stage-neostation-bundle
+build-image: rebuild-frontends
     #!/usr/bin/env bash
     set -euo pipefail
     : > lab-authorized_keys
@@ -63,7 +103,7 @@ build-image: stage-neostation-bundle
     docker buildx build --platform linux/arm64 --load -t localhost/neoos:dev -f Containerfile .
 
 # Full Plasma (slow under qemu — prefer native arm64)
-build-image-desktop:
+build-image-desktop: rebuild-frontends
     #!/usr/bin/env bash
     set -euo pipefail
     : > lab-authorized_keys
@@ -73,7 +113,7 @@ build-image-desktop:
       --build-arg NEOOS_DESKTOP=1 -f Containerfile .
 
 # Lab image flavor (sshd + USB gadget + root:neoos; needs lab/authorized_keys)
-build-lab: stage-neostation-bundle
+build-lab: rebuild-frontends
     #!/usr/bin/env bash
     set -euo pipefail
     if [[ ! -s lab/authorized_keys ]]; then
@@ -157,6 +197,9 @@ lint:
       system_files/usr/libexec/neoos/mk-neoos-bootimg \
       system_files/usr/libexec/neoos/neoos-bootimg-update \
       system_files/usr/libexec/neoos/neoos-verbose-console \
+      system_files/usr/libexec/neoos/neoos-ssc \
+      system_files/usr/libexec/neoos/neoos-soc0-overlay \
+      system_files/usr/libexec/neoos/neoos-growroot \
       system_files/etc/neoos-usr-overlay.sh \
       tools/image/make-bootimg.sh \
       tools/image/rebrand-armada-splash-initrd.sh \
@@ -165,6 +208,8 @@ lint:
       packages/installer/neoos-installer \
       packages/neostation/build.sh \
       packages/neostation/build-linux-arm.sh \
+      tools/image/fetch-proton-ge.sh \
+      system_files/usr/bin/neoos-run-windows \
       vendor/linux-neoos/fetch-rocknix-tree.sh
     echo "lint ok"
 

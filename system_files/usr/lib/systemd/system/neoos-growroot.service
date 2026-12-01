@@ -1,0 +1,15 @@
+[Unit]
+Description=Grow NeoOS root partition to fill the disk
+DefaultDependencies=no
+After=systemd-remount-fs.service
+Before=local-fs-pre.target neoos-usr-overlay.service
+ConditionPathExists=/usr/libexec/neoos/neoos-growroot
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/neoos/neoos-growroot
+RemainAfterExit=yes
+TimeoutStartSec=120
+
+[Install]
+WantedBy=local-fs-pre.target

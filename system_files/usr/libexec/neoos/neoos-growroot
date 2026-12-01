@@ -1,0 +1,73 @@
+#!/usr/bin/bash
+# Grow the root partition to fill its disk, then expand the filesystem.
+# Idempotent: no-op when already at full disk size (SD clean install or later).
+set -euo pipefail
+
+root_src() {
+	# Prefer the ostree sysroot blockdev; fall back to /.
+	local s
+	s=$(findmnt -nvo SOURCE /sysroot 2>/dev/null || true)
+	[[ -n "$s" ]] || s=$(findmnt -nvo SOURCE / 2>/dev/null || true)
+	# Drop "[/ostree/...]" bind suffixes from findmnt.
+	s=${s%%\[*}
+	echo "$s"
+}
+
+SRC=$(root_src)
+[[ -b "$SRC" ]] || {
+	echo "neoos-growroot: no block root ($SRC)" >&2
+	exit 0
+}
+
+# Resolve disk + partition number (mmcblk0p3 → mmcblk0 / 3; nvme0n1p3 → nvme0n1 / 3).
+DISK=$(lsblk -no PKNAME "$SRC" 2>/dev/null | tr -d '[:space:]' || true)
+PARTN=$(lsblk -no PARTN "$SRC" 2>/dev/null | tr -d '[:space:]' || true)
+if [[ -z "$DISK" || -z "$PARTN" ]]; then
+	echo "neoos-growroot: cannot resolve disk for $SRC" >&2
+	exit 0
+fi
+DISK_DEV="/dev/${DISK}"
+
+# Only grow when this partition is the last one on the disk (NeoOS SD layout).
+LAST=$(lsblk -nro NAME,TYPE "$DISK_DEV" | awk '$2=="part"{n++} END{print n+0}')
+if [[ "$PARTN" -ne "$LAST" ]]; then
+	echo "neoos-growroot: $SRC is not last partition on $DISK_DEV — skip"
+	exit 0
+fi
+
+if command -v growpart >/dev/null 2>&1; then
+	# growpart exits 1 on NOCHANGE; treat that as success.
+	growpart "$DISK_DEV" "$PARTN" || {
+		rc=$?
+		[[ $rc -eq 1 ]] || exit "$rc"
+	}
+else
+	echo "neoos-growroot: growpart missing — install cloud-utils-growpart" >&2
+	exit 0
+fi
+
+# Re-read path in case the kernel renamed nothing but size changed.
+partprobe "$DISK_DEV" 2>/dev/null || true
+sleep 0.5
+
+FSTYPE=$(lsblk -no FSTYPE "$SRC" 2>/dev/null || true)
+case "$FSTYPE" in
+ext4 | ext3 | ext2)
+	resize2fs "$SRC"
+	;;
+xfs)
+	# xfs_growfs wants a mount point.
+	MNT=$(findmnt -nvo TARGET "$SRC" | head -1)
+	xfs_growfs "$MNT"
+	;;
+btrfs)
+	MNT=$(findmnt -nvo TARGET "$SRC" | head -1)
+	btrfs filesystem resize max "$MNT"
+	;;
+*)
+	echo "neoos-growroot: unsupported fstype '$FSTYPE' on $SRC" >&2
+	exit 0
+	;;
+esac
+
+echo "neoos-growroot: $SRC now $(lsblk -no SIZE "$SRC")"

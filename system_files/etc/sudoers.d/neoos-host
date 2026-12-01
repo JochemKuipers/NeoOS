@@ -1,0 +1,4 @@
+# Appliance user may run neoos-host as root (OOBE password, Wi‑Fi, install, …).
+# Command path must stay the libexec script — /usr/bin/neoos-host is a sudo wrapper.
+neoos ALL=(root) NOPASSWD: /usr/libexec/neoos/neoos-host
+Defaults:neoos !requiretty

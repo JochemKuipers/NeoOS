@@ -343,6 +343,151 @@ def check_updates(_args: object = None) -> dict:
     return {"available": False, "detail": "bootc not installed"}
 
 
+def _installer_cmd() -> list[str]:
+    for candidate in (
+        Path("/usr/libexec/neoos/neoos-installer"),
+        Path("/usr/lib/neoos/neoos-installer"),
+        Path("/usr/bin/neoos-installer"),
+    ):
+        if candidate.is_file():
+            return [str(candidate)]
+    return ["neoos-installer"]
+
+
+def _booted_from_sd() -> bool:
+    """True when running root is on removable/SD (installer source)."""
+    try:
+        src = _run(
+            ["findmnt", "-no", "SOURCE", "/"],
+            check=False,
+        ).stdout.strip()
+    except OSError:
+        return False
+    # mmcblk*p* = SD; ignore ostree path suffix
+    node = src.split("[", 1)[0]
+    return "mmcblk" in node
+
+
+def internal_install_detect(_args: object = None) -> dict:
+    """OOBE probe: can we offer SD → internal install? Skipped when already internal."""
+    if not _booted_from_sd():
+        return {
+            "available": False,
+            "reason": "not_on_sd",
+            "skip_default": True,
+        }
+    r = _run([*_installer_cmd(), "detect", "--json"], check=False)
+    if r.returncode != 0:
+        return {
+            "available": False,
+            "reason": (r.stderr or r.stdout or "detect failed").strip(),
+            "skip_default": True,
+        }
+    try:
+        info = json.loads(r.stdout)
+    except json.JSONDecodeError:
+        # detect --json may be missing; parse key=value
+        info = {}
+        for line in r.stdout.splitlines():
+            if "=" in line:
+                k, v = line.split("=", 1)
+                info[k.strip()] = v.strip()
+    mode = info.get("mode", "")
+    if mode == "toosmall":
+        return {"available": False, "reason": "toosmall", "skip_default": True, **info}
+    return {
+        "available": True,
+        "skip_default": True,
+        "presets": ["keep_android_large", "balanced", "neoos_large"],
+        "carry_options": ["none", "minimal", "full"],
+        **info,
+    }
+
+
+def internal_install_apply(args: dict | None) -> dict:
+    """Run neoos-installer --apply (destructive). OOBE must confirm in UI first."""
+    args = args or {}
+    if not _booted_from_sd():
+        raise RuntimeError("internal install only from SD")
+    preset = str(args.get("preset", "balanced"))
+    carry = str(args.get("carry", "none"))
+    format_sd = bool(args.get("format_sd", False))
+    if preset not in {"keep_android_large", "balanced", "neoos_large", "custom"}:
+        raise ValueError("invalid preset")
+    if carry not in {"none", "minimal", "full"}:
+        raise ValueError("invalid carry")
+    # Format-SD only makes sense after a carry (settings/OOBE already gate this).
+    if format_sd and carry in {"none", "skip", "no", ""}:
+        format_sd = False
+    cmd = [
+        *_installer_cmd(),
+        "--apply",
+        "--yes",
+        "--preset",
+        preset,
+        "--carry",
+        carry,
+    ]
+    if format_sd:
+        cmd.append("--format-sd")
+    if preset == "custom":
+        gib = args.get("custom_android_gib")
+        if gib is None:
+            raise ValueError("custom_android_gib required")
+        cmd.extend(["--custom-android-gib", str(int(gib))])
+    # Long-running: stream not available over JSON CLI; capture all.
+    r = _run(cmd, check=False)
+    st = _fb_state()
+    st["internal_install"] = {
+        "ok": r.returncode == 0,
+        "preset": preset,
+        "carry": carry,
+        "format_sd": format_sd,
+        "returncode": r.returncode,
+    }
+    _fb_save(st)
+    if r.returncode != 0:
+        raise RuntimeError((r.stderr or r.stdout or "install failed").strip()[-2000:])
+    if format_sd:
+        message = (
+            "Install complete. Power off, boot from internal (SD can stay inserted). "
+            "NeoOS will offer to wipe the SD for game storage."
+        )
+    else:
+        message = "Install complete. Power off, remove the SD card, then power on."
+    return {
+        "ok": True,
+        "preset": preset,
+        "carry": carry,
+        "format_sd": format_sd,
+        "message": message,
+        "stdout_tail": (r.stdout or "")[-1500:],
+    }
+
+
+def _sd_format_mod():
+    import sys as _sys
+
+    lib = Path("/usr/lib/neoos")
+    if str(lib) not in _sys.path:
+        _sys.path.insert(0, str(lib))
+    from neoos_installer_sd_format import detect, format_sd_for_games
+
+    return detect, format_sd_for_games
+
+
+def format_sd_detect(_args: object = None) -> dict:
+    """Probe whether the installer SD can be wiped for game storage."""
+    detect, _ = _sd_format_mod()
+    return detect(var_lib=NEOOS_VAR)
+
+
+def format_sd_apply(_args: object = None) -> dict:
+    """Wipe SD → single ext4 NEOOS_GAMES. Refuses when root is on that SD."""
+    _, format_sd_for_games = _sd_format_mod()
+    return format_sd_for_games(var_lib=NEOOS_VAR)
+
+
 def complete_firstboot(_args: object = None) -> dict:
     st = _fb_state()
     if not st.get("password_set"):
@@ -453,6 +598,10 @@ METHODS = {
     "SetUserPassword": set_user_password,
     "CheckUpdates": check_updates,
     "CompleteFirstboot": complete_firstboot,
+    "InternalInstallDetect": internal_install_detect,
+    "InternalInstallApply": internal_install_apply,
+    "FormatSdDetect": format_sd_detect,
+    "FormatSdApply": format_sd_apply,
     "SetRemote": set_remote,
     "SwitchSession": switch_session,
     "SetDefaultSession": set_default_session,

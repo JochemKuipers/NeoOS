@@ -1,0 +1,3 @@
+f6dc2165364197330dae7f44edefab9dc1f3005d8f60fe29525cc82f9ae028f0  hexagonrpc-0.5.0-1.102302.fc44.armada.aarch64.rpm
+dc281d95e6a13a0636db6dcb56a459814be98c4add1c15064ae3dad1d4257d0d  inputplumber-0.83.0-1.fc44.armada.aarch64.rpm
+e13058b67be4eb6e776e2d3f7476271d44c78d1ae7bec4976cb4557b1c1eb787  libssc-0.4.4-1.102302.fc44.armada.aarch64.rpm

@@ -1,0 +1,14 @@
+[Unit]
+Description=NeoOS free DRM from Armada/NeoOS splash
+DefaultDependencies=no
+After=systemd-user-sessions.service
+Before=graphical.target
+
+[Service]
+Type=oneshot
+# User session pkill cannot signal root initrd splash; run as system.
+ExecStart=/bin/bash -c 'pkill -9 -x armada-splash 2>/dev/null; pkill -9 -f "@armada-splash" 2>/dev/null; pkill -9 -x "@neoos-splash-spin" 2>/dev/null; pkill -9 -x "@neoos-splash-escape" 2>/dev/null; true'
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

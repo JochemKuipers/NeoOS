@@ -12,7 +12,8 @@ LABEL name="neoos" \
 
 ARG NEOOS_LAB=0
 ARG NEOOS_DESKTOP=0
-
+# Stage GE-Proton via `just fetch-proton-ge` then --build-arg NEOOS_PROTON=1
+ARG NEOOS_PROTON=0
 COPY system_files /
 
 # Device profiles (gamepad face maps, OpenABL hints). Primary HW → /etc/neoos/device.json.
@@ -27,8 +28,17 @@ COPY packages/neostation/bundle /usr/lib/neostation
 COPY packages/neoos-osk/dist/aarch64/neoos-osk /usr/bin/neoos-osk
 COPY packages/neoos-osk/layouts/ /usr/share/neoos-osk/layouts/
 
+# InputPlumber (Armada SSC-patched) + hexagonrpc/libssc — see packages/rpms/SOURCE.md
+COPY packages/rpms/*.rpm /tmp/neoos-rpms/
+
+# Optional GE-Proton aarch64 (packages/proton/dist from just fetch-proton-ge).
+# Empty dir is fine when NEOOS_PROTON=0.
+COPY packages/proton/dist /tmp/neoos-proton-dist
+
 # Minimal always-on host bits. Plasma is optional (huge under qemu).
 # Host networking + Game Mode stack (gamescope-session-plus + NeoStation).
+# openssh-server installed but disabled unless NEOOS_LAB=1 / SetRemote.
+# krdp / tailscale are not installed on public images (optional_off_by_default).
 RUN dnf -y install \
       NetworkManager NetworkManager-wifi wpa_supplicant \
       openssh-server \
@@ -38,6 +48,30 @@ RUN dnf -y install \
       mesa-dri-drivers mesa-vulkan-drivers \
       gtk3 \
       google-noto-sans-vf-fonts google-noto-sans-cjk-vf-fonts \
+      glib2 libqmi libqrtr-glib protobuf-c \
+      python3-evdev \
+      cloud-utils-growpart e2fsprogs \
+      rsync android-tools parted gdisk btrfs-progs \
+      fex-emu fex-emu-filesystem fex-emu-rootfs-fedora fex-emu-thunks \
+      && dnf -y install /tmp/neoos-rpms/*.rpm \
+      && rm -rf /tmp/neoos-rpms \
+      && ln -sfn default.erofs /usr/share/fex-emu/RootFS/default \
+      && mkdir -p /etc/FEX /etc/skel/.fex-emu \
+      && printf '%s\n' '{"Config":{"RootFS":"default"}}' >/etc/FEX/Config.json \
+      && cp /etc/FEX/Config.json /etc/skel/.fex-emu/Config.json \
+      && if [ "$NEOOS_PROTON" = "1" ]; then \
+           mkdir -p /usr/share/neoos/proton && \
+           if [ -d /tmp/neoos-proton-dist/current ] || ls -d /tmp/neoos-proton-dist/GE-Proton*-aarch64 >/dev/null 2>&1; then \
+             cp -a /tmp/neoos-proton-dist/. /usr/share/neoos/proton/ && \
+             if [ ! -e /usr/share/neoos/proton/current ]; then \
+               ln -sfn GE-Proton11-16-aarch64 /usr/share/neoos/proton/current ; \
+             fi ; \
+           else \
+             echo "NEOOS_PROTON=1 but packages/proton/dist missing — run just fetch-proton-ge" >&2 ; \
+             exit 1 ; \
+           fi ; \
+         fi \
+      && rm -rf /tmp/neoos-proton-dist \
       && if [ "$NEOOS_DESKTOP" = "1" ]; then \
            dnf -y install plasma-desktop plasma-workspace plasma-workspace-wayland \
              dbus-daemon kscreen \
@@ -47,11 +81,11 @@ RUN dnf -y install \
              kinfocenter plasma-systemmonitor \
              dolphin konsole spectacle \
              plasma-discover plasma-discover-flatpak plasma-discover-notifier \
-             flatpak flatpak-kcm \
-             python3-evdev; \
+             flatpak flatpak-kcm; \
          fi \
       && dnf clean all \
       && systemctl mask getty@tty1.service \
+      && systemctl mask hexagonrpcd-adsp-sensorspd.service || true \
       && chmod 755 /usr/bin/neoos-session-select \
            /usr/bin/neoos-hwcheck \
            /usr/bin/neoos-smoke \
@@ -60,6 +94,7 @@ RUN dnf -y install \
            /usr/bin/gamescope-session-plus \
            /usr/bin/export-gpu \
            /usr/bin/neostation \
+           /usr/bin/neoos-host \
            /usr/bin/neoos-osk \
            /usr/lib/neostation/neostation \
            /usr/share/gamescope-session-plus/gamescope-session-plus \
@@ -72,8 +107,25 @@ RUN dnf -y install \
            /usr/libexec/neoos/neoos-usb-host \
            /usr/libexec/neoos/neoos-usr-overlay \
            /usr/libexec/neoos/neoos-verbose-console \
+           /usr/libexec/neoos/neoos-ssc \
+           /usr/libexec/neoos/neoos-soc0-overlay \
+           /usr/libexec/neoos/neoos-gamepad-desktop \
+           /usr/libexec/neoos/neoos-gamepad-mouse \
+           /usr/libexec/neoos/neoos-plasma-display-defaults \
+           /usr/libexec/neoos/neoos-growroot \
+      && chmod 440 /etc/sudoers.d/neoos-host \
       && systemctl enable neoos-usr-overlay.service || true \
       && systemctl enable neoos-verbose-console.path || true \
+      && systemctl enable neoos-growroot.service || true \
+      && systemctl enable neoos-android-dsp.mount || true \
+      && systemctl enable neoos-soc0-overlay.service || true \
+      && systemctl enable neoos-ssc.service || true \
+      && systemctl enable inputplumber.service || true \
+      && systemctl enable seatd.service || true \
+      && systemctl enable neoos-kill-splash.service || true \
+      && systemctl --global enable neoos-session-boot.service || true \
+      && mkdir -p /var/lib/systemd/linger \
+      && touch /var/lib/systemd/linger/neoos \
       && systemctl disable sshd.service || true \
       && systemctl disable neoos-usb-gadget.service || true
 
@@ -125,9 +177,12 @@ RUN if [ "$NEOOS_LAB" = "1" ]; then \
       fi && \
       rm -f /tmp/lab-authorized_keys /tmp/lab-wifi.nmconnection && \
       if ! id -u neoos-lab >/dev/null 2>&1; then \
-        useradd -M -d /var/home/neoos-lab -G wheel neoos-lab ; \
+        useradd -M -d /var/home/neoos-lab -G wheel,video,render,input,seat neoos-lab ; \
+      else \
+        usermod -aG video,render,input,seat neoos-lab ; \
       fi && \
       chown -R neoos-lab:neoos-lab /var/home/neoos-lab && \
+      touch /var/lib/systemd/linger/neoos-lab && \
       systemctl enable sshd.service && \
       systemctl enable neoos-usb-gadget.service && \
       # Lab bring-up only (not public images). Matches docs/testing/ODIN2_MVP.md.

@@ -62,6 +62,7 @@ class TestSessionSelect(unittest.TestCase):
             run.mkdir()
             env["XDG_CONFIG_HOME"] = str(conf)
             env["XDG_RUNTIME_DIR"] = str(run)
+            env["NEOOS_SESSION_DRY_RUN"] = "1"
             subprocess.run(
                 [str(SESSION_BIN), "desktop"],
                 env=env,

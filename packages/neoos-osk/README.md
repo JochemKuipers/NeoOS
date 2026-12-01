@@ -10,10 +10,14 @@ System split on-screen keyboard for NeoOS Game Mode.
 ## Build (cross from x86_64)
 
 ```bash
+just build-osk-arm   # → packages/neoos-osk/dist/aarch64/neoos-osk (Containerfile COPY)
+# or:
 cargo build --release --target aarch64-unknown-linux-gnu
 ```
 
 Requires `aarch64-linux-gnu-gcc` (see `.cargo/config.toml`).
+`just build-image` / `build-lab` / `build-image-desktop` run this via
+`rebuild-frontends` so the image never ships a stale dist binary.
 
 ## Lab
 

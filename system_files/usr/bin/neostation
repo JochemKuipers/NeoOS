@@ -1,7 +1,13 @@
 #!/usr/bin/bash
 # NeoStation Game Mode entry (Flutter linux-arm64 bundle).
-# Bundle lives at /usr/lib/neostation/ (neoos-neostation / Containerfile COPY).
+# Bundle lives at /usr/lib/neostation/ (Containerfile COPY).
+# Lab hot-swap: /var/lib/neoos/neostation/neostation wins when present.
 set -euo pipefail
+
+BIN=/usr/lib/neostation/neostation
+if [[ -x /var/lib/neoos/neostation/neostation ]]; then
+  BIN=/var/lib/neoos/neostation/neostation
+fi
 
 # ADR 0011: shell stays X11/Xwayland on purpose; OSK/overlays stay Wayland.
 # Revisit after stable gamescope ships #2307 (wl_subcompositor) — see
@@ -14,4 +20,4 @@ if [[ "${NEOOS_SHELL_WAYLAND:-0}" == "1" || "${NEOOS_SHELL_WAYLAND:-}" == "true"
   unset DISPLAY || true
 fi
 
-exec /usr/lib/neostation/neostation "$@"
+exec "$BIN" "$@"

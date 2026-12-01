@@ -15,9 +15,9 @@ after first image pin.
 | gamescope | Nested compositor | BSD-2-Clause | Game Mode |
 | gamescope-session-plus | Session glue | MIT | ChimeraOS lineage |
 | KDE Plasma | Desktop | GPL | Fallback session |
-| InputPlumber | Controller mapping | GPL-3.0 | Armada build w/ SSC; pad+paddles+gyro → xbox-elite |
-| FEX-Emu | x86/x86_64 on ARM | MIT | Windows runtime |
-| Proton GE aarch64 / CachyOS Proton | Wine/Proton | BSD-3 + third-party | WIP on aarch64 |
+| InputPlumber | Controller mapping | GPL-3.0 | Pinned Armada RPM (`packages/rpms/`) w/ SSC patches; pad+paddles+gyro → xbox-elite |
+| FEX-Emu | x86/x86_64 on ARM | MIT | Fedora `fex-emu` 2604 in image |
+| Proton GE aarch64 / CachyOS Proton | Wine/Proton | BSD-3 + third-party | GE-Proton11-16 pin; `just fetch-proton-ge` |
 | RetroArch + cores | Emulation | GPL | Curated set |
 | Heroic Games Launcher | Epic/GOG/Amazon | GPL | Store client only |
 | Steam (Valve) | Store client | Proprietary | Not shell; trademarks Valve’s |

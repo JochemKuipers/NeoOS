@@ -16,6 +16,9 @@ lab/odin2-baseline/
 # Cross-built neoos-osk binary (rebuild: cargo -p neoos-osk --release --target aarch64-unknown-linux-gnu)
 /packages/neoos-osk/dist/
 /packages/neoos-osk/target/
+# GE-Proton / CachyOS Proton aarch64 tarball extracts (~650MiB+)
+/packages/proton/dist/**
+!/packages/proton/dist/.gitkeep
 /build/
 *.img
 *.img.xz

@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted (pins provisional until Odin 2 smoke)
+Accepted — FEX pin Fedora **2604-1.fc44**; GE-Proton **11-16** aarch64 fetch path
+ready. Device smoke still provisional (lab `/usr` full until internal install).
 
 ## Context
 

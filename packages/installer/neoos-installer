@@ -1,44 +1,211 @@
-#!/usr/bin/bash
-# On-device SD → internal installer (M3). Preview works off-device; --apply needs UFS.
-set -euo pipefail
+#!/usr/bin/python3
+"""NeoOS SD → internal UFS installer.
 
-PRESET="balanced"
-CUSTOM=""
-APPLY=0
-TOTAL_GIB="${NEOOS_USERDATA_TOTAL_GIB:-128}"
-USED_GIB="${NEOOS_ANDROID_USED_GIB:-12}"
+Preserves the preset CLI from docs/install/INTERNAL_INSTALL.md and delegates
+live apply to neoos_installer_apply (Armada-derived partition + ostree deploy).
+"""
 
-while [[ $# -gt 0 ]]; do
-  case "$1" in
-    --preset) PRESET=$2; shift 2 ;;
-    --custom-android-gib) CUSTOM=$2; shift 2 ;;
-    --preview) shift ;;
-    --apply) APPLY=1; shift ;;
-    --userdata-total-gib) TOTAL_GIB=$2; shift 2 ;;
-    --android-used-gib) USED_GIB=$2; shift 2 ;;
-    -h|--help)
-      echo "Usage: $0 [--preview|--apply] --preset keep_android_large|balanced|neoos_large|custom"
-      exit 0
-      ;;
-    *) echo "unknown: $1" >&2; exit 2 ;;
-  esac
-done
+from __future__ import annotations
 
-ROOT="$(cd "$(dirname "$0")" && pwd)"
-export PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"
-OUT=$(python3 -c "
-from neoos_installer_presets import allocate
-kw = dict(userdata_total_gib=float('$TOTAL_GIB'), android_used_gib=float('$USED_GIB'))
-custom = '$CUSTOM'
-if custom:
-    kw['custom_android_gib'] = float(custom)
-a, n = allocate('$PRESET', **kw)
-print(f'{a} {n}')
-")
-read -r ANDROID NEOOS <<<"$OUT"
-echo "Android ${ANDROID} GiB → NeoOS ${NEOOS} GiB (preset=$PRESET)"
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
 
-if [[ "$APPLY" -eq 1 ]]; then
-  echo "neoos-installer: --apply needs live device UFS layout" >&2
-  exit 1
-fi
+ROOT = Path(__file__).resolve().parent
+for candidate in (ROOT, Path("/usr/lib/neoos")):
+    if (candidate / "neoos_installer_presets.py").is_file() and str(candidate) not in sys.path:
+        sys.path.insert(0, str(candidate))
+
+from neoos_installer_presets import allocate  # noqa: E402
+
+
+def _apply_main(argv: list[str]) -> int:
+    import neoos_installer_apply as apply
+
+    return apply.main(argv)
+
+
+def _preset_to_userdata_gib(preset: str, info: dict, custom: float | None) -> int:
+    """Map NeoOS UI presets onto Armada-style integer Android GiB."""
+    minimum = int(info["android_min_gib"])
+    maximum = int(info["android_max_gib"])
+    current = float(info["android_current_gib"])
+    if preset == "keep_android_large":
+        return maximum
+    if preset == "neoos_large":
+        return minimum
+    if preset == "balanced":
+        return max(minimum, min(maximum, round((minimum + maximum) / 2)))
+    if preset == "custom":
+        if custom is None:
+            raise SystemExit("custom preset needs --custom-android-gib")
+        value = int(custom)
+        if value < minimum or value > maximum:
+            raise SystemExit(f"custom Android size must be {minimum}..{maximum} GiB")
+        return value
+    # Offline / unit-test path when detect is unavailable: fall back to allocate().
+    android, _ = allocate(
+        preset,
+        userdata_total_gib=current,
+        android_used_gib=0.0,
+        custom_android_gib=custom,
+    )
+    return int(round(android))
+
+
+def _cmd_preview_apply(args: argparse.Namespace) -> int:
+    import neoos_installer_apply as apply
+
+    device = apply.discover_device(args.device)
+    table = apply.read_table(device)
+    info = table.info()
+    info.update(device=device, table_fingerprint=apply.table_fingerprint(table))
+
+    if info["mode"] == "toosmall":
+        print(
+            f"ERROR: internal storage is too small "
+            f"(needs about {info['needed_gib']} GiB alongside Android)",
+            file=sys.stderr,
+        )
+        return 1
+
+    if info["mode"] == "occupied":
+        # Replace prior Linux region; userdata size is unchanged.
+        plan = apply.Plan.make(table, None)
+        print(plan.describe())
+        print(f"device={device} mode=occupied fingerprint={info['table_fingerprint']}")
+        if args.preview_only:
+            return 0
+        if not args.yes:
+            print("Refusing --apply without --yes (destructive).", file=sys.stderr)
+            return 2
+        cmd = [
+            "--device",
+            device,
+            "install",
+            "--expect-table",
+            info["table_fingerprint"],
+            "--carry",
+            args.carry,
+            "--assume-yes",
+        ]
+        if args.format_sd:
+            cmd.append("--format-sd")
+        return _apply_main(cmd)
+
+    # fresh: shrink userdata
+    userdata_gib = _preset_to_userdata_gib(args.preset, info, args.custom_android_gib)
+    neoos_gib = int(info["android_current_gib"]) - userdata_gib
+    print(
+        f"Android {userdata_gib} GiB → NeoOS ~{neoos_gib} GiB "
+        f"(preset={args.preset}, device={device})"
+    )
+    print(
+        "WARNING: shrinking userdata factory-resets Android apps/data. "
+        "OpenABL flash is NOT performed."
+    )
+    plan = apply.Plan.make(table, userdata_gib)
+    print(plan.describe())
+    if args.preview_only:
+        print(json.dumps({"userdata_gib": userdata_gib, "neoos_gib": neoos_gib, **info}, indent=2))
+        return 0
+    if not args.yes:
+        print("Refusing --apply without --yes (destructive).", file=sys.stderr)
+        return 2
+    cmd = [
+        "--device",
+        device,
+        "install",
+        "--userdata-gib",
+        str(userdata_gib),
+        "--expect-table",
+        info["table_fingerprint"],
+        "--carry",
+        args.carry,
+        "--assume-yes",
+    ]
+    if args.format_sd:
+        cmd.append("--format-sd")
+    return _apply_main(cmd)
+
+
+def _offline_preview(args: argparse.Namespace) -> int:
+    total = float(args.userdata_total_gib)
+    used = float(args.android_used_gib)
+    custom = float(args.custom_android_gib) if args.custom_android_gib is not None else None
+    android, neoos = allocate(
+        args.preset,
+        userdata_total_gib=total,
+        android_used_gib=used,
+        custom_android_gib=custom,
+    )
+    print(f"Android {android} GiB → NeoOS {neoos} GiB (preset={args.preset}, offline)")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+
+    # Armada-compatible subcommands: detect | preflight | install | gui
+    if argv and argv[0] in {"detect", "preflight", "install", "gui"}:
+        return _apply_main(argv)
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--device", default=os.environ.get("NEOOS_INTERNAL_DEVICE"))
+    parser.add_argument(
+        "--preset",
+        default="balanced",
+        choices=("keep_android_large", "balanced", "neoos_large", "custom"),
+    )
+    parser.add_argument("--custom-android-gib", type=float, default=None)
+    parser.add_argument("--preview", action="store_true", help="plan only; no writes")
+    parser.add_argument("--apply", action="store_true", help="partition + deploy (needs --yes)")
+    parser.add_argument("--yes", "-y", action="store_true", help="required for --apply")
+    parser.add_argument(
+        "--carry",
+        choices=("none", "minimal", "full"),
+        default="none",
+        help="after install: copy live SD state (none|minimal|full)",
+    )
+    parser.add_argument(
+        "--format-sd",
+        action="store_true",
+        help="queue wiping the installer SD for game storage (after internal boot)",
+    )
+    parser.add_argument(
+        "--userdata-total-gib",
+        type=float,
+        default=None,
+        help="offline preview only (no live UFS)",
+    )
+    parser.add_argument(
+        "--android-used-gib",
+        type=float,
+        default=12.0,
+        help="offline preview only",
+    )
+    args = parser.parse_args(argv)
+
+    if args.apply and args.preview:
+        parser.error("use either --preview or --apply")
+    if not args.apply and not args.preview:
+        args.preview = True
+
+    args.preview_only = bool(args.preview)
+
+    if args.userdata_total_gib is not None:
+        if args.apply:
+            parser.error("--userdata-total-gib is offline preview only")
+        return _offline_preview(args)
+
+    try:
+        return _cmd_preview_apply(args)
+    except Exception as error:  # noqa: BLE001 — surface apply.Error cleanly
+        print(f"ERROR: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

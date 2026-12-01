@@ -1,0 +1,19 @@
+#!/bin/bash
+# Session-user OSK daemon binds %t/neoos-osk.sock; NeoStation calls this wrapper
+# via NEOOS_OSK_BIN so show/hide hit the same path (cannot bind /run/*.sock).
+# Prefer lab-updated /var daemon over the image /usr copy when present.
+set -euo pipefail
+OSK_BIN="${NEOOS_OSK_DAEMON:-/var/lib/neoos/bin/neoos-osk-daemon}"
+[[ -x "$OSK_BIN" ]] || OSK_BIN=/usr/bin/neoos-osk
+if [[ -n "${XDG_RUNTIME_DIR:-}" ]]; then
+  DEF="${XDG_RUNTIME_DIR}/neoos-osk.sock"
+else
+  DEF="/run/neoos/osk.sock"
+fi
+SOCK="${NEOOS_OSK_SOCKET:-$DEF}"
+for a in "$@"; do
+  if [[ "$a" == "--socket" ]]; then
+    exec "$OSK_BIN" "$@"
+  fi
+done
+exec "$OSK_BIN" --socket "$SOCK" "$@"

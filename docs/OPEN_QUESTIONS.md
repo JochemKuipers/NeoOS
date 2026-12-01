@@ -18,7 +18,7 @@ and ADRs. Hardware-only items stay open until Odin 2 bring-up.
 
 | Topic | Status |
 |---|---|
-| Fedora NEVRAs / Proton pin | Pin FEX + GE-Proton aarch64 + CachyOS Proton 11 at first smoke; freeze hashes after |
+| Fedora NEVRAs / Proton pin | FEX **2604-1.fc44** + GE-Proton **11-16** aarch64 pinned; CachyOS after more title smoke |
 | SGDB / TGDB ToS | Proceed with keys + attribution; re-check before 1.0; request TGDB project key |
 
 ## Needs hardware (Odin 2)

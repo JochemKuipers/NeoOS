@@ -141,11 +141,18 @@ ensure_detached() {
 # Immediate switch (SteamOS-shaped): stop the other session, start the target.
 request_switch() {
   local target=$1
-  ensure_detached "$target"
 
   mkdir -p "$CONF_DIR" "$RUNTIME_DIR"
   printf '%s\n' "$target" >"$PENDING_FILE"
   printf '%s\n' "$target" >"$RUNTIME_DIR/pending-session"
+
+  # Unit tests / offline hosts: record intent only.
+  if [[ "${NEOOS_SESSION_DRY_RUN:-0}" == 1 ]]; then
+    echo "pending=$target"
+    return 0
+  fi
+
+  ensure_detached "$target"
 
   case "$target" in
   gamemode)

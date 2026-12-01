@@ -8,8 +8,8 @@ Pin ROCKNIX-derived SM8550 sources with hashes in `manifests/packages.json`.
 ## bootc image
 
 ```bash
-just build-image          # docker buildx linux/arm64 (NetworkManager only — qemu-friendly)
-just build-image-desktop  # + plasma-desktop (slow under qemu; prefer native arm64)
+just build-image          # rebuild-frontends (OSK+NeoStation) then docker buildx linux/arm64
+just build-image-desktop  # same + plasma-desktop (slow under qemu; prefer native arm64)
 just build-lab            # NEOOS_LAB=1 — SSH + USB gadget
 ```
 

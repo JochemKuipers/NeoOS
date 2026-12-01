@@ -5,10 +5,14 @@ Builds NeoStation (`frontends/neostation`) into a native RPM providing
 
 ## linux-arm64 (Odin)
 
+Image bakes **recompile** frontends first (`just rebuild-frontends`): NeoStation
+via Kirby (`NEOOS_NEOSTATION_BUILD=kirby`, default) or qemu
+(`NEOOS_NEOSTATION_BUILD=qemu`), plus `neoos-osk` into `packages/neoos-osk/dist/`.
+
 ```bash
-just build-neostation-arm      # → out/neostation/bundle/
-just stage-neostation-bundle   # → packages/neostation/bundle/ (Containerfile COPY)
-just build-image               # stages then builds bootc image
+just rebuild-frontends   # compile + stage NeoStation + OSK
+just build-image         # rebuild-frontends, then bootc image
+# or: NEOOS_NEOSTATION_BUILD=qemu just build-image
 ```
 
 Or package with `neostation.spec` (same `/usr/lib/neostation/` layout).

@@ -24,17 +24,29 @@ Live baseline: [`ODIN2_LAB_BASELINE.md`](ODIN2_LAB_BASELINE.md). Lab dumps:
 ## NeoOS bring-up
 
 1. [x] Produce NeoOS SD (bootc + OpenABL `/KERNEL`); boot to TTY (`root` / `neoos`).
+   Root image stays small; `neoos-growroot` expands the last partition to fill
+   the SD on first boot (lab: grew ~8.5 GiB → full card).
 2. [x] Display + built-in pad OK on NeoOS; audio after BSP firmware path.
 3. [x] BSP: Armada `7.2.6` Image + initramfs; `composefs=0`; USB host + Wi‑Fi (NM-wifi) working.
 4. [x] Lab SSH (`root@` LAN) + console quiet (`kernel.printk`).
 5. [x] Game Mode: Turnip + gamescope on DSI-1 @ 60 FPS. Armada initrd splash rebranded to NeoOS; `neoos-gamemode` pkills `@armada-splash` before gamescope. Session `sessions.d/neoos` with `GAMESCOPE_STEAM=0` (NeoStation is not Steam UI). Flutter linux-arm NeoStation running on device (`--game-mode`). Baked into Containerfile (`packages/neostation/bundle`); live SD persists via usr overlay + `/etc` session.
-6. [~] Nested launch OK; `neoos-emu-bridge` + nestopia/`nestest.nes` smoke; FEX+Proton still open.
+6. [~] Nested launch OK; `neoos-emu-bridge` + nestopia/`nestest.nes` smoke;
+   FEX live on lab (`fex-emu` 2604 + RootFS `default.erofs`); GE-Proton11-16
+   staged via `just fetch-proton-ge` / `/usr/share/neoos/proton`. Image bake:
+   FEX always; Proton with `NEOOS_PROTON=1`. Full Windows title smoke still open.
 7. [x] Desktop + Return to NeoStation; boot-to-desktop setting round-trip.
    `neoos-session-select` switches `neoos-gamemode` ↔ `neoos-desktop` (Plasma);
    `neoos-session-boot` honours `default-session`; Return desktop launcher shipped.
    Lab: Plasma installed live; image bake needs `NEOOS_DESKTOP=1` / `just build-image-desktop`.
-8. Remote off by default on public images; lab SSH OK.
-9. Internal install with size preset; reboot internal; SD recovery works.
+8. [x] Remote off by default on public images; lab SSH OK.
+   Public recipe: `sshd` disabled, no `krdp`/`tailscale` packages.
+   Lab (`NEOOS_LAB=1`): `sshd` + USB gadget enabled. `neoos-host SetRemote`
+   toggles `sshd` / KRDP|krfb / `tailscaled` when present.
+9. [x] Internal install with size preset (`neoos-installer --apply --yes --preset balanced`:
+   Android 96 GiB userdata / NeoOS ~122 GiB on UFS; `NEOOS`/`NEOOS_BOOT`/`NEOOS_ROOT`).
+   Internal boots; Game Mode (NeoStation) up after bake finalize + splash kill.
+   SD recovery path works. OOBE step (skip default) + `--carry none|minimal|full`
+   wired in NeoStation / `neoos-host` (needs image rebuild to bake).
 10. OS update + rollback (including `KERNEL.BAK` path).
 
 Lab SSH notes: see [`LAB_DEVICE.md`](../dev/LAB_DEVICE.md).

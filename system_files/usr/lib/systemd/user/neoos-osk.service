@@ -9,7 +9,8 @@ Wants=neoos-gamemode.service
 Type=simple
 # Wait for nested gamescope Wayland (avoids connect race on Game Mode start).
 ExecStartPre=/usr/bin/bash -c 'for i in $(seq 1 50); do [[ -S "${XDG_RUNTIME_DIR:-/run/user/%U}/gamescope-0" ]] && exit 0; sleep 0.2; done; exit 1'
-ExecStart=/usr/bin/neoos-osk daemon --wayland-display gamescope-0
+# Socket under %t — session user cannot bind /run/neoos-osk.sock.
+ExecStart=/usr/bin/neoos-osk daemon --wayland-display gamescope-0 --socket %t/neoos-osk.sock
 Restart=on-failure
 RestartSec=2
 # gamescope socket lives here for the session user

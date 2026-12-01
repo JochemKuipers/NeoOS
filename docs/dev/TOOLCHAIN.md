@@ -26,6 +26,7 @@ runs `dotnet tool restore` then `dotnet csharpier format`.
 | Flutter / Dart SDK | NeoStation fork builds & `dart analyze` |
 | `docker` / `podman` + `buildx` | `just build-image` (linux/arm64) |
 | `qemu-user-static` / binfmt | amd64 → arm64 container builds |
+| Kirby SSH (`NEOOS_KIRBY`) | Default NeoStation arm64 rebuild before image bake |
 | SSH client + Tailscale | Lab Odin access (`docs/dev/LAB_DEVICE.md`) |
 
 ## Optional

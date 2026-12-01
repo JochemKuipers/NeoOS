@@ -13,7 +13,7 @@ Machine-readable twin: [`../manifests/packages.json`](../manifests/packages.json
 | `neoos-run-windows` | Launch EXE via FEX + Proton | M1 |
 | `neoos-import-windows` | Installer/EXE → prefix → library entry | M1 |
 | `neoos-imager` / Image Writer | Host GUI: download-by-device + SD write | M2 |
-| `neoos-installer` | SD → internal; Android size presets | M3 |
+| `neoos-installer` | SD → internal; Android size presets (lab apply done) | M3 |
 | `neoos-bootimg-update` | Regenerate `/KERNEL` after bootc deploy | M2 |
 | `neoos-hwcheck` / `neoos-smoke` | Lab health / smoke | M2 |
 | Device overlays | `odin2`, `thor` | M2 / M5 |
@@ -23,7 +23,9 @@ Machine-readable twin: [`../manifests/packages.json`](../manifests/packages.json
 
 gamescope, gamescope-session-plus, Mesa Turnip, Plasma, SDDM/autologin,
 PipeWire, gnome-keyring + libsecret (NeoStation CredentialStore),
-InputPlumber, NetworkManager, BlueZ, udisks2 + fs tools,
+InputPlumber (Armada SSC-patched RPM under `packages/rpms/`),
+hexagonrpc + libssc + `neoos-ssc` / `dsp_a` mount (Odin 2 gyro),
+NetworkManager, BlueZ, udisks2 + fs tools,
 linux-neoos + firmware, OpenABL docs, ALSA UCM, RetroArch + core set,
 PPSSPP, DuckStation/RA PS1, mGBA/SameBoy, bsnes/Mesen, FEX, Proton ARM64,
 Dolphin FM, Konsole, Firefox/Chromium,

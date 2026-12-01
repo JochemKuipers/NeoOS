@@ -1,1 +1,10 @@
-../libexec/neoos/neoos-host
+#!/bin/bash
+# Escalate to root for privileged OOBE/settings ops (chpasswd, install, …).
+# Real implementation lives in libexec; this path is what NeoStation invokes.
+# Do not make this a symlink to libexec — writes would clobber the Python host.
+set -euo pipefail
+HOST=/usr/libexec/neoos/neoos-host
+if [[ "$(id -u)" -ne 0 ]]; then
+  exec sudo -n "$HOST" "$@"
+fi
+exec "$HOST" "$@"
