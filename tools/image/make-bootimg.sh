@@ -73,21 +73,27 @@ case " $OPTIONS_LINE " in
   *" ostree.prepare-root.composefs=0 "*) ;;
   *) OPTIONS_LINE="${OPTIONS_LINE} ostree.prepare-root.composefs=0" ;;
 esac
-# Armada uses quiet loglevel=3; without it console=tty0 floods getty with dmesg.
+# Quiet console + cursor off; NeoOS-branded Armada splash (dies at switch-root).
 case " $OPTIONS_LINE " in
   *" quiet "*) ;;
   *) OPTIONS_LINE="${OPTIONS_LINE} quiet loglevel=3" ;;
+esac
+case " $OPTIONS_LINE " in
+  *" vt.global_cursor_default="*) ;;
+  *) OPTIONS_LINE="${OPTIONS_LINE} vt.global_cursor_default=0" ;;
 esac
 
 echo "make-bootimg: Armada Image + Armada initramfs → NeoOS BLS cmdline"
 echo "  image=$BSP_IMAGE"
 echo "  initrd=$BSP_INITRD ($(stat -c%s "$BSP_INITRD") bytes)"
 
-# Drop Armada splash (KillMode=none steals DRM master → black gamescope).
-STRIP="$SCRIPT_DIR/strip-armada-splash-initrd.sh"
-[[ -x "$STRIP" ]] || chmod +x "$STRIP"
-"$STRIP" "$BSP_INITRD" "$WORK/initrd-nosplash"
-BSP_INITRD="$WORK/initrd-nosplash"
+# NEOOS_REBRAND_SPLASH=0 keeps pristine Armada initrd (recovery).
+if [[ "${NEOOS_REBRAND_SPLASH:-1}" == 1 ]]; then
+  REBRAND="$SCRIPT_DIR/rebrand-armada-splash-initrd.sh"
+  [[ -x "$REBRAND" ]] || chmod +x "$REBRAND"
+  "$REBRAND" "$BSP_INITRD" "$WORK/initrd-neosplash"
+  BSP_INITRD="$WORK/initrd-neosplash"
+fi
 
 "$MK" "$WORK/KERNEL" \
   --kernel "$BSP_IMAGE" \

@@ -4,6 +4,8 @@ PartOf=graphical-session.target
 After=graphical-session-pre.target
 After=pipewire.service pipewire-pulse.service wireplumber.service
 After=gnome-keyring-daemon.service
+# VolUp+VolDown during splash sets this; skip Game Mode so getty owns the VT.
+ConditionPathExists=!/run/armada/verbose
 # Audio + secrets before NeoStation (SoLoud via Pulse; flutter_secure_storage via libsecret).
 Wants=neoos-osk.service
 Wants=pipewire.socket pipewire-pulse.socket wireplumber.service
@@ -11,6 +13,8 @@ Wants=gnome-keyring-daemon.socket gnome-keyring-daemon.service
 
 [Service]
 Type=simple
+# Free DRM: stop Armada KillMode=none drawer + spinner helpers (@argv0) before gamescope.
+ExecStartPre=-/bin/sh -c 'pkill -9 -x "@armada-splash" 2>/dev/null; pkill -9 -x armada-splash 2>/dev/null; pkill -9 -x "@neoos-splash-spin" 2>/dev/null; pkill -9 -x "@neoos-splash-escape" 2>/dev/null; true'
 # gamescope-session-plus reads sessions.d/neoos (CLIENTCMD=neostation --game-mode)
 ExecStart=/usr/bin/gamescope-session-plus neoos
 Restart=on-failure

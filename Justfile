@@ -96,10 +96,14 @@ check-image:
     bash -n system_files/usr/libexec/neoos/mk-neoos-bootimg
     bash -n system_files/usr/libexec/neoos/neoos-bootimg-update
     bash -n tools/image/make-bootimg.sh
-    bash -n tools/image/strip-armada-splash-initrd.sh
+    bash -n tools/image/rebrand-armada-splash-initrd.sh
     bash -n tools/image/finalize-neoos-image.sh
+    bash -n system_files/usr/libexec/neoos/neoos-verbose-console
     bash -n packages/installer/neoos-installer
     test -f system_files/usr/lib/neoos/bootimg-args
+    test -f tools/image/neoos-splash-escape.c
+    aarch64-linux-gnu-gcc -static -Os -s -o /tmp/neoos-splash-escape.check tools/image/neoos-splash-escape.c
+    rm -f /tmp/neoos-splash-escape.check
 
 # Finalize GPT disk.raw → MBR + /KERNEL (root; needs built raw)
 finalize-image RAW:
@@ -150,9 +154,10 @@ lint:
       system_files/usr/bin/neoos-session-select \
       system_files/usr/libexec/neoos/mk-neoos-bootimg \
       system_files/usr/libexec/neoos/neoos-bootimg-update \
+      system_files/usr/libexec/neoos/neoos-verbose-console \
       system_files/etc/neoos-usr-overlay.sh \
       tools/image/make-bootimg.sh \
-      tools/image/strip-armada-splash-initrd.sh \
+      tools/image/rebrand-armada-splash-initrd.sh \
       tools/image/finalize-neoos-image.sh \
       tools/sd-writer/neoos-write-sd \
       packages/installer/neoos-installer \

@@ -1,3 +1,5 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2034 # sourced by gamescope-session-plus; vars are read by the parent
 # NeoOS Game Mode — gamescope-session-plus frontend
 # CLIENTCMD is the embedded session client (not Steam).
 CLIENTCMD="/usr/bin/neostation --game-mode"
@@ -5,3 +7,7 @@ CLIENTCMD="/usr/bin/neostation --game-mode"
 # Do not pass gamescope --steam: that mode only shows STEAM_GAME windows,
 # so NeoStation paints to X but the panel stays black.
 GAMESCOPE_STEAM=0
+
+# Power-button handler: see /etc/gamescope-session-plus/sessions.d/neoos
+# (post_gamescope_start). Kept out of this hardlinked usr file so lab overlays
+# can change it; image bake still ships both.

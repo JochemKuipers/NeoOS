@@ -1,0 +1,43 @@
+#!/usr/bin/bash
+# Same-boot verbose escape after VolUp+VolDown during Armada splash.
+# Safe to run multiple times (path unit or direct call from splash-escape).
+set -u
+[[ -e /run/armada/verbose ]] || exit 0
+
+exec >>/run/armada/verbose.log 2>&1
+echo "neoos-verbose-console: $(date -Is 2>/dev/null || date)"
+
+# Unmute console for the rest of this boot (quiet cmdline already applied).
+sysctl -w kernel.printk='7 4 1 7' >/dev/null || true
+printf '7 4 1 7\n' >/proc/sys/kernel/printk 2>/dev/null || true
+
+# Free DRM / VT from splash, Plymouth leftovers, Game Mode.
+pkill -9 -x '@armada-splash' 2>/dev/null || true
+pkill -9 -x armada-splash 2>/dev/null || true
+pkill -9 -x '@neoos-splash-spin' 2>/dev/null || true
+pkill -9 -x '@neoos-splash-escape' 2>/dev/null || true
+pkill -9 -x plymouthd 2>/dev/null || true
+pkill -9 -f 'gamescope-session-plus' 2>/dev/null || true
+pkill -9 -x gamescope 2>/dev/null || true
+pkill -9 -f '/usr/lib/neostation/neostation' 2>/dev/null || true
+systemctl --user stop neoos-gamemode.service 2>/dev/null || true
+
+# Show a text console. getty@tty1 is masked on the appliance image.
+systemctl unmask getty@tty1.service 2>/dev/null || true
+systemctl unmask getty@tty0.service 2>/dev/null || true
+systemctl start getty@tty1.service 2>/dev/null || true
+
+# Bring back cursor + clear so the VT is readable after DRM teardown.
+for t in /dev/tty0 /dev/tty1; do
+  printf '\033[?25h\033[H\033[2J\033[3J\nNeoOS verbose console (VolUp+VolDown)\n\n' >"$t" 2>/dev/null || true
+done
+chvt 1 2>/dev/null || chvt 0 2>/dev/null || true
+
+# Fallback agetty if the getty unit did not come up (still masked / race).
+if ! systemctl is-active --quiet getty@tty1.service 2>/dev/null; then
+  if command -v agetty >/dev/null && ! pgrep -x agetty >/dev/null; then
+    setsid agetty -L -a root tty1 linux >/dev/null 2>&1 &
+  fi
+fi
+
+echo "neoos-verbose-console: done"

@@ -1,0 +1,10 @@
+[Unit]
+Description=NeoOS verbose console (VolUp+VolDown during splash)
+DefaultDependencies=no
+# Path unit starts us when the marker appears (including late, post switch-root).
+After=systemd-user-sessions.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/neoos/neoos-verbose-console

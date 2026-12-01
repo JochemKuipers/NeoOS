@@ -17,6 +17,9 @@ redeploy, and iterate without babysitting.
 Hostname is baked as **`neoos`** (`/etc/hostname` + NM `hostname-mode=none` so DHCP
 cannot rename the box to something like `armada`).
 
+**Quiet escape:** during the NeoOS splash, hold **Volume Up + Volume Down** for
+about a second to drop to a getty console (skips Game Mode for that boot).
+
 ```bash
 ssh neoos-lab@<tailscale-or-lan-ip>
 sudo neoos-hwcheck

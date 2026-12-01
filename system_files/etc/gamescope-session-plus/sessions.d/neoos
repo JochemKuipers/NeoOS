@@ -1,4 +1,17 @@
-# /etc override (writable on ostree). Sourced after /usr sessions.d.
-# Ensures Game Mode works even before usr overlay / image bake includes patches.
-CLIENTCMD="/usr/bin/neostation --game-mode"
-GAMESCOPE_STEAM=0
+# shellcheck shell=bash
+# Sourced after /usr/.../sessions.d/neoos (see gamescope-session-plus).
+# Lives in /etc so lab overlays can update it — the /usr copy is hardlinked
+# in the ostree layer and overlayfs refuses copy-up (nlink>1).
+
+# Own the power button (Deck quirks only do this for Jupiter/Galileo).
+post_gamescope_start() {
+	systemd-inhibit \
+		--what=handle-suspend-key:handle-power-key:handle-hibernate-key \
+		--who=neoos-gamemode \
+		--why="NeoOS Game Mode handles power button" \
+		sleep infinity &
+	# Short=suspend, long=NeoStation power menu request.
+	if [[ -x /usr/libexec/neoos/neoos-powerbuttond ]]; then
+		/usr/libexec/neoos/neoos-powerbuttond &
+	fi
+}

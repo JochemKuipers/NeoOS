@@ -26,7 +26,8 @@ PipeWire, gnome-keyring + libsecret (NeoStation CredentialStore),
 InputPlumber, NetworkManager, BlueZ, udisks2 + fs tools,
 linux-neoos + firmware, OpenABL docs, ALSA UCM, RetroArch + core set,
 PPSSPP, DuckStation/RA PS1, mGBA/SameBoy, bsnes/Mesen, FEX, Proton ARM64,
-Dolphin FM, Konsole, Firefox/Chromium.
+Dolphin FM, Konsole, Firefox/Chromium,
+Armada initrd splash rebranded to NeoOS (Anta wordmark on `#000611`).
 
 Lab note: Fedora PipeWire units skip `root`; NeoOS ships
 `pipewire*.service.d/neoos-allow-root.conf` so early uid-0 Game Mode still
@@ -36,7 +37,7 @@ gets audio until a dedicated session user is default.
 
 Dolphin emu, Azahar, melonDS/RA NDS, Flycast, MangoHud, Heroic, Steam,
 cifs-utils, nfs-utils, rclone, OpenSSH (**off**), krdp (**off**),
-Tailscale (**off**), Discover/Flatpak, RGB helpers, Plymouth theme.
+Tailscale (**off**), Discover/Flatpak, RGB helpers.
 
 ## Later / optional
 

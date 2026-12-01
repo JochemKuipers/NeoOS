@@ -13,7 +13,9 @@ Licensed under GPL-2.0-or-later.
 
 Copyright of NeoStation / NeoStation frontend contributors
 Licensed under GPL-3.0. Source is offered via the NeoOS git tree (submodule)
-and release artifacts.
+and release artifacts. The Plymouth theme under
+`system_files/etc/plymouth/themes/neoos/` redistributes the NeoStation
+wordmark (`logo_wordmark.png`) under the same GPL-3.0 terms.
 
 ## ROCKNIX / JELOS lineage (BSP inspiration)
 

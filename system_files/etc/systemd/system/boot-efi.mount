@@ -1,0 +1,13 @@
+[Unit]
+Description=NeoOS ESP (OpenABL /KERNEL)
+DefaultDependencies=yes
+# Avoid multi-minute boot hang on a bake-host EFI UUID.
+
+[Mount]
+What=/dev/disk/by-label/NEOOS
+Where=/boot/efi
+Type=vfat
+Options=umask=0077,shortname=winnt
+
+[Install]
+WantedBy=multi-user.target

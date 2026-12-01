@@ -40,6 +40,7 @@ RUN dnf -y install \
       google-noto-sans-vf-fonts google-noto-sans-cjk-vf-fonts \
       && if [ "$NEOOS_DESKTOP" = "1" ]; then dnf -y install plasma-desktop; fi \
       && dnf clean all \
+      && systemctl mask getty@tty1.service \
       && chmod 755 /usr/bin/neoos-session-select \
            /usr/bin/neoos-hwcheck \
            /usr/bin/neoos-smoke \
@@ -59,7 +60,9 @@ RUN dnf -y install \
            /usr/libexec/neoos/neoos-usb-gadget \
            /usr/libexec/neoos/neoos-usb-host \
            /usr/libexec/neoos/neoos-usr-overlay \
+           /usr/libexec/neoos/neoos-verbose-console \
       && systemctl enable neoos-usr-overlay.service || true \
+      && systemctl enable neoos-verbose-console.path || true \
       && systemctl disable sshd.service || true \
       && systemctl disable neoos-usb-gadget.service || true
 

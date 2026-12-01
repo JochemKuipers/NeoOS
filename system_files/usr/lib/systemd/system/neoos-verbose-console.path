@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch for NeoOS quiet-escape marker
+DefaultDependencies=no
+
+[Path]
+PathExists=/run/armada/verbose
+
+[Install]
+WantedBy=multi-user.target

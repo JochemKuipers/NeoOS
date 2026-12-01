@@ -393,6 +393,11 @@ def power_off(_args: object = None) -> dict:
     return {"ok": r.returncode == 0, "stderr": r.stderr.strip()}
 
 
+def suspend(_args: object = None) -> dict:
+    r = _run(["systemctl", "suspend"])
+    return {"ok": r.returncode == 0, "stderr": r.stderr.strip()}
+
+
 METHODS = {
     "GetStatus": get_status,
     "GetFirstboot": get_firstboot,
@@ -413,6 +418,7 @@ METHODS = {
     "GetDefaultSession": lambda _=None: _default_session(),
     "Reboot": reboot,
     "PowerOff": power_off,
+    "Suspend": suspend,
 }
 
 
