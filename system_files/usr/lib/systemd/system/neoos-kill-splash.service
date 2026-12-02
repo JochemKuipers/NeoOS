@@ -7,7 +7,9 @@ Before=graphical.target
 [Service]
 Type=oneshot
 # User session pkill cannot signal root initrd splash; run as system.
-ExecStart=/bin/bash -c 'pkill -9 -x armada-splash 2>/dev/null; pkill -9 -f "@armada-splash" 2>/dev/null; pkill -9 -x "@neoos-splash-spin" 2>/dev/null; pkill -9 -x "@neoos-splash-escape" 2>/dev/null; true'
+# Do not use pkill -f '@armada-splash' — it matches this ExecStart and SIGKILLs itself.
+# exec -a '@armada-splash' still leaves /proc/*/comm as armada-splash.
+ExecStart=/bin/bash -c 'pkill -9 -x armada-splash 2>/dev/null || true; pkill -9 -x neoos-splash-spin 2>/dev/null || true; pkill -9 -x neoos-splash-escape 2>/dev/null || true; true'
 RemainAfterExit=yes
 
 [Install]

@@ -1,0 +1,29 @@
+#!/usr/bin/bash
+# Restore OpenABL /KERNEL from KERNEL.BAK (ADR 0007 companion to bootc rollback).
+# Usage: neoos-bootimg-rollback [--dry-run]
+set -euo pipefail
+
+FAT_ESP="${NEOOS_FAT_ESP:-/boot/efi}"
+[[ -d "$FAT_ESP" ]] || FAT_ESP="${NEOOS_ESP:-/boot}"
+KERNEL_OUT="$FAT_ESP/KERNEL"
+KERNEL_BAK="$FAT_ESP/KERNEL.BAK"
+STAMP="$FAT_ESP/.neoos-bootimg.id"
+DRY=0
+[[ "${1:-}" == "--dry-run" ]] && DRY=1
+
+log() { echo "neoos-bootimg-rollback: $*"; }
+
+if [[ ! -f "$KERNEL_BAK" ]]; then
+  log "no $KERNEL_BAK — cannot restore"
+  exit 1
+fi
+
+if [[ "$DRY" -eq 1 ]]; then
+  log "dry-run: would copy $KERNEL_BAK → $KERNEL_OUT and clear stamp"
+  exit 0
+fi
+
+cp -a "$KERNEL_BAK" "$KERNEL_OUT"
+rm -f "$STAMP"
+sync
+log "restored $KERNEL_OUT from $KERNEL_BAK (cleared stamp; reboot to load)"

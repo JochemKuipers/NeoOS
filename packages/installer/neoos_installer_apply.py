@@ -769,6 +769,25 @@ def ensure_neoos_kargs(options: str) -> str:
         normalized.extend(["quiet", "loglevel=3"])
     if " vt.global_cursor_default=" not in joined:
         normalized.append("vt.global_cursor_default=0")
+    # SD/UFS: Armada initrd hangs on splash without rootwait (OpenABL bring-up).
+    for extra in (
+        "rootwait",
+        "rootdelay=15",
+        "rd.timeout=180",
+        "clk_ignore_unused",
+        "pd_ignore_unused",
+        "allow_mismatched_32bit_el0",
+        "fw_devlink=permissive",
+        "pcie_ports=compat",
+        "firmware_class.path=/var/lib/neoos/firmware",
+    ):
+        key = extra.split("=", 1)[0]
+        if f" {key}=" in joined or f" {extra} " in joined or joined.endswith(f" {extra}"):
+            continue
+        if f" {key} " in joined:
+            continue
+        normalized.append(extra)
+        joined = f" {' '.join(normalized)} "
     return " ".join(normalized)
 
 

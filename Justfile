@@ -152,17 +152,21 @@ finalize-image RAW:
     sudo tools/image/finalize-neoos-image.sh {{RAW}}
 
 
-# Build raw disk image from local bootc container (native arm64 preferred)
+# Build raw disk image from local bootc container (native arm64 preferred).
+# Tag: NEOOS_IMAGE_TAG=lab|dev|desktop (default lab).
 build-raw-image:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tag="${NEOOS_IMAGE_TAG:-lab}"
     sudo podman pull quay.io/centos-bootc/bootc-image-builder:latest
     mkdir -p out/bootc-image
     sudo podman run --rm --privileged --network=host \
       --security-opt label=disable \
-      -v $(pwd)/out/bootc-image:/output \
+      -v "$(pwd)/out/bootc-image:/output" \
       -v /var/lib/containers/storage:/var/lib/containers/storage \
       quay.io/centos-bootc/bootc-image-builder:latest \
       --type raw --rootfs ext4 --use-librepo=True \
-      localhost/neoos:dev
+      "localhost/neoos:${tag}"
 
 # Finalize and flash local raw image to SD
 flash-local-image RAW DISK:

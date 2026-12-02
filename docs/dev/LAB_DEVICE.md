@@ -29,8 +29,9 @@ sudo neoos-bootimg-update --dry-run
 journalctl -b -u neoos-session* --no-pager | tail -200
 ```
 
-USB gadget (lab image): expect something like `10.66.0.1` on the handheld side
-once configfs is wired — see `neoos-usb-gadget` stub.
+USB gadget (lab image): `neoos-usb-gadget.service` brings up CDC ECM.
+Handheld `10.66.0.1/24`, host `10.66.0.2/24` → `ssh root@10.66.0.1`.
+Conflicts with `neoos-usb-host` (do not enable both).
 
 ## Public vs lab
 

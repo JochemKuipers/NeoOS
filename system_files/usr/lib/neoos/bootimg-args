@@ -39,3 +39,44 @@ neoos_default_bls_entry() {
         printf '%s\t%s\n' "${v:-0}" "$f"
     done | sort -rn | head -1 | cut -f2
 }
+
+# Resolve BSP DTB directory for /KERNEL packing.
+# Prefer image-shipped NeoOS DTBs; fall back to BLS fdtdir or legacy /boot/dtb.
+# Args: boot_root [bls_path]
+neoos_resolve_dtb_dir() {
+    local boot="${1:-/boot}"
+    local bls="${2:-}"
+    local lib="${NEOOS_LIB:-/usr/lib/neoos}"
+    local cand fdt rel
+
+    if [[ -n "${NEOOS_DTB_DIR:-}" && -d "${NEOOS_DTB_DIR}" ]]; then
+        printf '%s\n' "${NEOOS_DTB_DIR}"
+        return 0
+    fi
+    for cand in \
+        "${lib}/dtb/qcom" \
+        "/usr/share/neoos/dtb/qcom" \
+        "${boot}/dtb/qcom"; do
+        if [[ -d "$cand" ]]; then
+            printf '%s\n' "$cand"
+            return 0
+        fi
+    done
+    if [[ -n "$bls" && -f "$bls" ]]; then
+        fdt=$(sed -n 's/^fdtdir //p' "$bls" | head -1)
+        if [[ -n "$fdt" ]]; then
+            rel="${fdt#/boot}"
+            cand="${boot}${rel}/qcom"
+            if [[ -d "$cand" ]]; then
+                printf '%s\n' "$cand"
+                return 0
+            fi
+            cand="${fdt}/qcom"
+            if [[ -d "$cand" ]]; then
+                printf '%s\n' "$cand"
+                return 0
+            fi
+        fi
+    fi
+    return 1
+}

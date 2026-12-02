@@ -82,6 +82,15 @@ case " $OPTIONS_LINE " in
   *" vt.global_cursor_default="*) ;;
   *) OPTIONS_LINE="${OPTIONS_LINE} vt.global_cursor_default=0" ;;
 esac
+# SD/UFS bring-up: without rootwait the Armada initrd can hang forever on splash.
+for _k in rootwait rootdelay=15 rd.timeout=180 clk_ignore_unused pd_ignore_unused \
+  allow_mismatched_32bit_el0 fw_devlink=permissive pcie_ports=compat \
+  firmware_class.path=/var/lib/neoos/firmware; do
+  case " $OPTIONS_LINE " in
+    *" ${_k%%=*}="* | *" $_k "*) ;;
+    *) OPTIONS_LINE="${OPTIONS_LINE} ${_k}" ;;
+  esac
+done
 
 echo "make-bootimg: Armada Image + Armada initramfs → NeoOS BLS cmdline"
 echo "  image=$BSP_IMAGE"
@@ -139,15 +148,13 @@ if [[ -b "$P3" ]]; then
     fi
   done
 
-  # USB host role helper (from repo system_files)
+  # USB host role helper — install but do not enable. Lab images enable
+  # neoos-usb-gadget (device role); auto-enabling host fights that Conflicts=.
   install -D -m0755 "$REPO/system_files/usr/libexec/neoos/neoos-usb-host" \
     "$STAGE_USR/libexec/neoos/neoos-usb-host"
   install -D -m0644 "$REPO/system_files/usr/lib/systemd/system/neoos-usb-host.service" \
     "$STAGE_USR/lib/systemd/system/neoos-usb-host.service"
-  mkdir -p "$STAGE_USR/lib/systemd/system/multi-user.target.wants"
-  ln -sfn /usr/lib/systemd/system/neoos-usb-host.service \
-    "$STAGE_USR/lib/systemd/system/multi-user.target.wants/neoos-usb-host.service"
-  echo "make-bootimg: enabled neoos-usb-host.service"
+  echo "make-bootimg: staged neoos-usb-host.service (disabled)"
   umount "$WORK/p3"
 fi
 

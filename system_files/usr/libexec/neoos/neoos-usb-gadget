@@ -1,15 +1,128 @@
 #!/usr/bin/bash
-# USB RNDIS/ECM gadget stub for lab SSH when Wi‑Fi is dead (Thorch-style).
-# Real configfs bring-up filled in during Odin 2 lab setup.
+# USB ECM gadget for lab SSH when Wi‑Fi is dead (docs/dev/LAB_DEVICE.md).
+# Handheld: 10.66.0.1/24  Host: 10.66.0.2/24  →  ssh root@10.66.0.1
 set -euo pipefail
+
+GADGET=/sys/kernel/config/usb_gadget/neoos
+CFG=$GADGET/configs/c.1
+FUNC=$GADGET/functions/ecm.usb0
+ADDR=10.66.0.1/24
+RUNTIME=/run/neoos-usb-gadget
+ROLE_STATE=$RUNTIME/previous-role
+
+ensure_configfs() {
+  modprobe libcomposite 2>/dev/null || true
+  modprobe usb_f_ecm 2>/dev/null || true
+  if ! mountpoint -q /sys/kernel/config; then
+    mount -t configfs configfs /sys/kernel/config
+  fi
+}
+
+find_udc() {
+  shopt -s nullglob
+  local udcs=(/sys/class/udc/*)
+  ((${#udcs[@]} > 0)) || return 1
+  printf '%s' "${udcs[0]##*/}"
+}
+
+set_role_device() {
+  local udc=$1 role_path previous
+  mkdir -p "$RUNTIME"
+  role_path="/sys/class/usb_role/${udc}-role-switch/role"
+  if [[ ! -e "$role_path" ]]; then
+    shopt -s nullglob
+    local roles=(/sys/class/usb_role/*/role)
+    role_path="${roles[0]:-}"
+  fi
+  [[ -n "${role_path:-}" && -e "$role_path" ]] || return 0
+  previous=$(<"$role_path")
+  printf '%s\n%s\n' "$role_path" "$previous" >"$ROLE_STATE"
+  printf 'device' >"$role_path"
+}
+
+restore_role() {
+  [[ -s "$ROLE_STATE" ]] || return 0
+  local role_path previous
+  role_path=$(sed -n '1p' "$ROLE_STATE")
+  previous=$(sed -n '2p' "$ROLE_STATE")
+  if [[ -w "$role_path" && -n "$previous" ]]; then
+    printf '%s' "$previous" >"$role_path" || true
+  fi
+  rm -f "$ROLE_STATE"
+}
+
+unbind() {
+  if [[ -e "$GADGET/UDC" && -n "$(<"$GADGET/UDC")" ]]; then
+    printf '\n' >"$GADGET/UDC" || true
+  fi
+  restore_role
+}
+
+teardown() {
+  unbind
+  [[ -d "$GADGET" ]] || return 0
+  rm -f "$CFG/ecm.usb0" 2>/dev/null || true
+  rmdir "$FUNC" 2>/dev/null || true
+  rmdir "$CFG/strings/0x409" 2>/dev/null || true
+  rmdir "$CFG" 2>/dev/null || true
+  rmdir "$GADGET/strings/0x409" 2>/dev/null || true
+  rmdir "$GADGET" 2>/dev/null || true
+}
+
+setup() {
+  ensure_configfs
+  # Host-role helper fights gadget — stop if present.
+  systemctl stop neoos-usb-host.service 2>/dev/null || true
+  if [[ -d "$GADGET" ]]; then
+    teardown
+  fi
+  mkdir -p "$GADGET" "$CFG" "$CFG/strings/0x409" "$GADGET/strings/0x409" "$FUNC"
+  printf '0x1d6b' >"$GADGET/idVendor"
+  printf '0x0104' >"$GADGET/idProduct"
+  printf '0x0200' >"$GADGET/bcdUSB"
+  printf '0x0100' >"$GADGET/bcdDevice"
+  printf 'NeoOS' >"$GADGET/strings/0x409/manufacturer"
+  printf 'NeoOS lab' >"$GADGET/strings/0x409/product"
+  printf 'neoos-lab' >"$GADGET/strings/0x409/serialnumber"
+  printf 'ECM' >"$CFG/strings/0x409/configuration"
+  printf '0x80' >"$CFG/bmAttributes"
+  printf '2' >"$CFG/MaxPower"
+  # Stable MACs so NetworkManager on the host can match the iface.
+  printf '02:66:0a:00:00:01' >"$FUNC/dev_addr"
+  printf '02:66:0a:00:00:02' >"$FUNC/host_addr"
+  ln -s "$FUNC" "$CFG/ecm.usb0"
+}
+
+bind() {
+  local udc
+  udc=$(find_udc) || {
+    echo "neoos-usb-gadget: no UDC" >&2
+    return 1
+  }
+  set_role_device "$udc"
+  printf '%s' "$udc" >"$GADGET/UDC"
+  # Interface name is usually usb0 (ECM).
+  for _ in $(seq 1 50); do
+    if ip link show usb0 >/dev/null 2>&1; then
+      break
+    fi
+    sleep 0.1
+  done
+  ip addr flush dev usb0 2>/dev/null || true
+  ip addr add "$ADDR" dev usb0
+  ip link set usb0 up
+  echo "neoos-usb-gadget: $udc bound, $ADDR on usb0"
+}
 
 case "${1:-}" in
   start)
-    echo "neoos-usb-gadget: stub start (configure configfs on device bring-up)"
-    # Intended address example: 10.66.0.1/24 — see docs/dev/LAB_DEVICE.md
+    setup
+    bind
     ;;
   stop)
-    echo "neoos-usb-gadget: stub stop"
+    ip link set usb0 down 2>/dev/null || true
+    teardown
+    echo "neoos-usb-gadget: stopped"
     ;;
   *)
     echo "Usage: $0 start|stop" >&2

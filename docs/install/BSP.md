@@ -33,9 +33,23 @@ cmdline leads with `ostree=…`. Built by `mk-neoos-bootimg` / refreshed by
 
 ## OpenABL KERNEL sync
 
-After each ostree deploy, `neoos-bootimg-update` regenerates `/KERNEL` on the
-ESP. Stub is in-tree; real `mk-neoos-bootimg` lands with the `linux-neoos` pin
-([`vendor/linux-neoos/SOURCE.txt`](../../vendor/linux-neoos/SOURCE.txt)).
+After each ostree deploy, `neoos-bootimg-update.service` rewrites `/KERNEL`
+cmdline only (unpack existing OpenABL image — same as the installer). Cold
+fallback packs Armada `Image` + `initramfs` from `/usr/lib/neoos/boot/` with
+BSP DTBs under `/usr/lib/neoos/dtb/qcom/`. Never packs Fedora BLS initrd
+(zstd → oversized → OpenABL “boot image can’t be verified”). Previous image
+is kept as `KERNEL.BAK`.
+
+```bash
+neoos-bootimg-update --dry-run
+neoos-bootimg-update                 # writes /boot/efi/KERNEL + KERNEL.BAK
+neoos-bootimg-rollback --dry-run
+neoos-bootimg-rollback               # restore KERNEL.BAK (pair with bootc rollback)
+```
+
+Needs `mkbootimg` (`android-tools` in the image). Full update+rollback lab
+check: deploy a second ostree, reboot, confirm new KERNEL; `bootc rollback` +
+`neoos-bootimg-rollback` if the new kernel fails.
 
 ## Flash path
 

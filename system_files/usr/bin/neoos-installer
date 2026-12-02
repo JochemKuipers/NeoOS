@@ -1,0 +1,4 @@
+#!/bin/bash
+# PATH entry for neoos-installer (impl in libexec; modules under /usr/lib/neoos).
+set -euo pipefail
+exec /usr/libexec/neoos/neoos-installer "$@"

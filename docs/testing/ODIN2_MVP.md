@@ -47,7 +47,12 @@ Live baseline: [`ODIN2_LAB_BASELINE.md`](ODIN2_LAB_BASELINE.md). Lab dumps:
    Internal boots; Game Mode (NeoStation) up after bake finalize + splash kill.
    SD recovery path works. OOBE step (skip default) + `--carry none|minimal|full`
    wired in NeoStation / `neoos-host` (needs image rebuild to bake).
-10. OS update + rollback (including `KERNEL.BAK` path).
+10. [~] OS update + rollback (including `KERNEL.BAK` path).
+   `neoos-bootimg-update` regenerates `/boot/efi/KERNEL` with BSP DTBs +
+   `KERNEL.BAK`; `neoos-bootimg-rollback` restores BAK. Unit enabled in image
+   bake. Lab: KERNEL update/BAK/rollback round-trip OK; second ostree deploy
+   staged (`neoos/lab-bump` pending, KERNEL cmdline → `/0`); **reboot to
+   confirm**, then `bootc rollback` + `neoos-bootimg-rollback` to finish.
 
 Lab SSH notes: see [`LAB_DEVICE.md`](../dev/LAB_DEVICE.md).
 

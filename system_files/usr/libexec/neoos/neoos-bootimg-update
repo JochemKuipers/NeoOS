@@ -1,9 +1,13 @@
 #!/usr/bin/bash
-# Regenerate Android-style /KERNEL after a bootc/ostree deploy (ADR 0007).
+# Regenerate OpenABL /KERNEL after a bootc/ostree deploy (ADR 0007).
+#
+# OpenABL needs the Armada Image+DTBs+initrd payload. Never pack Fedora's
+# BLS vmlinuz/initrd (zstd ramdisk → oversized boot.img → "can't be verified").
+# Match neoos_installer_apply.rewrite_openabl_kernel: unpack the current
+# /KERNEL and only rewrite the cmdline for the new ostree= / UUIDs.
 set -euo pipefail
 
 ESP="${NEOOS_ESP:-/boot}"
-# OpenABL reads /KERNEL from the FAT ESP; on-device that may be a separate mount.
 FAT_ESP="${NEOOS_FAT_ESP:-/boot/efi}"
 [[ -d "$FAT_ESP" ]] || FAT_ESP="$ESP"
 KERNEL_OUT="$FAT_ESP/KERNEL"
@@ -11,6 +15,10 @@ KERNEL_NEW="$FAT_ESP/.KERNEL.new"
 KERNEL_BAK="$FAT_ESP/KERNEL.BAK"
 STAMP="$FAT_ESP/.neoos-bootimg.id"
 LIB="${NEOOS_LIB:-/usr/lib/neoos}"
+BSP_IMAGE="${NEOOS_BSP_IMAGE:-${LIB}/boot/Image}"
+BSP_INITRD="${NEOOS_BSP_INITRD:-${LIB}/boot/initramfs.img}"
+# OpenABL rejected ~113MiB Fedora packs; Armada-shaped images land ~72–86MiB.
+NEOOS_BOOTIMG_MAX_BYTES="${NEOOS_BOOTIMG_MAX_BYTES:-100000000}"
 DRY=0
 [[ "${1:-}" == "--dry-run" ]] && DRY=1
 
@@ -24,58 +32,92 @@ if [[ ! -d "$FAT_ESP" ]]; then
   exit 1
 fi
 
-BUILD=/usr/libexec/neoos/mk-neoos-bootimg
-if [[ ! -x "$BUILD" ]]; then
-  log "mk-neoos-bootimg missing"
-  exit 1
-fi
-
 BLS=$(neoos_default_bls_entry "${NEOOS_BOOT:-/boot}")
 if [[ -z "$BLS" || ! -f "$BLS" ]]; then
   log "no BLS entry — nothing to sync"
-  [[ "$DRY" -eq 1 ]] && exit 0
   exit 0
 fi
 
-LINUX_LINE=$(sed -n 's/^linux //p' "$BLS" | head -1)
-INITRD_LINE=$(sed -n 's/^initrd //p' "$BLS" | head -1)
 OPTIONS_LINE=$(sed -n 's/^options //p' "$BLS" | head -1)
-BOOT="${NEOOS_BOOT:-/boot}"
-KPATH="${BOOT}${LINUX_LINE#/boot}"
-IPATH="${BOOT}${INITRD_LINE#/boot}"
-DTB_DIR="${BOOT}/dtb/qcom"
-DTB_LIST="${LIB}/supported-dtbs"
-
-DTB_ARGS=()
-while read -r name; do
-  [[ -z "$name" || "$name" =~ ^# ]] && continue
-  name=${name%.dtb}
-  DTB_ARGS+=("${DTB_DIR}/${name}.dtb")
-done <"$DTB_LIST"
-
-if [[ ! -f "$KPATH" || ! -f "$IPATH" ]]; then
-  log "kernel/initrd missing ($KPATH / $IPATH)"
+CMDLINE=$(neoos_bootimg_cmdline "$OPTIONS_LINE") || {
+  log "BLS options need ostree="
+  exit 1
+}
+if [[ ${#CMDLINE} -gt $NEOOS_CMDLINE_MAX ]]; then
+  log "cmdline ${#CMDLINE}B > ${NEOOS_CMDLINE_MAX}B"
   exit 1
 fi
 
-CONTENT_ID=$(neoos_bootimg_content_id "$KPATH" "$IPATH" "${DTB_ARGS[@]}")
-STAMP_ID=$(neoos_bootimg_id "$LINUX_LINE" "$INITRD_LINE" "$OPTIONS_LINE" "$DTB_LIST" "${LIB}/bootimg-args" "$CONTENT_ID")
+STAMP_ID=$(printf '%s\n' "$CMDLINE" | sha256sum | cut -d' ' -f1)
 
 if [[ -f "$STAMP" && "$(cat "$STAMP")" == "$STAMP_ID" && -f "$KERNEL_OUT" ]]; then
-  log "/KERNEL already current"
+  log "/KERNEL cmdline already current"
   exit 0
 fi
 
 if [[ "$DRY" -eq 1 ]]; then
-  log "dry-run: would write $KERNEL_NEW → $KERNEL_OUT (bak $KERNEL_BAK)"
+  log "dry-run: would rewrite cmdline on $KERNEL_OUT (bak $KERNEL_BAK)"
+  log "dry-run: cmdline=${CMDLINE}"
   exit 0
 fi
 
-"$BUILD" "$KERNEL_NEW" --kernel "$KPATH" --ramdisk "$IPATH" --dtb-dir "$DTB_DIR" --options "$OPTIONS_LINE"
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+
+SOURCE=""
+if [[ -f "$KERNEL_OUT" ]]; then
+  SOURCE="$KERNEL_OUT"
+elif [[ -f "$KERNEL_BAK" ]]; then
+  SOURCE="$KERNEL_BAK"
+fi
+
+if [[ -n "$SOURCE" ]]; then
+  log "repacking cmdline from $(basename "$SOURCE")"
+  unpack_bootimg --boot_img "$SOURCE" --out "$WORK" >/dev/null
+  [[ -f "$WORK/kernel" && -f "$WORK/ramdisk" ]] || {
+    log "unpack_bootimg failed on $SOURCE"
+    exit 1
+  }
+  # shellcheck disable=SC2086
+  mkbootimg \
+    --kernel "$WORK/kernel" --ramdisk "$WORK/ramdisk" \
+    $NEOOS_BOOTIMG_ARGS --os_patch_level "$(date '+%Y-%m')" \
+    --cmdline "$CMDLINE" \
+    -o "$KERNEL_NEW"
+else
+  BUILD=/usr/libexec/neoos/mk-neoos-bootimg
+  if [[ ! -x "$BUILD" ]]; then
+    log "no existing /KERNEL and mk-neoos-bootimg missing"
+    exit 1
+  fi
+  if [[ ! -f "$BSP_IMAGE" || ! -f "$BSP_INITRD" ]]; then
+    log "no existing /KERNEL and BSP pin missing ($BSP_IMAGE / $BSP_INITRD)"
+    exit 1
+  fi
+  if ! DTB_DIR=$(neoos_resolve_dtb_dir "${NEOOS_BOOT:-/boot}" "$BLS"); then
+    log "no BSP DTB dir"
+    exit 1
+  fi
+  log "building /KERNEL from BSP pin (no prior OpenABL image)"
+  "$BUILD" "$KERNEL_NEW" \
+    --kernel "$BSP_IMAGE" \
+    --ramdisk "$BSP_INITRD" \
+    --dtb-dir "$DTB_DIR" \
+    --options "$OPTIONS_LINE"
+fi
+
+NEW_SIZE=$(stat -c%s "$KERNEL_NEW")
+if [[ "$NEW_SIZE" -gt "$NEOOS_BOOTIMG_MAX_BYTES" ]]; then
+  log "refusing oversized boot.img (${NEW_SIZE}B > ${NEOOS_BOOTIMG_MAX_BYTES}B)"
+  rm -f "$KERNEL_NEW"
+  exit 1
+fi
+
 if [[ -f "$KERNEL_OUT" ]]; then
   cp -a "$KERNEL_OUT" "$KERNEL_BAK"
 fi
 mv -f "$KERNEL_NEW" "$KERNEL_OUT"
 printf '%s' "$STAMP_ID" >"$STAMP"
+rm -f "${KERNEL_OUT}.content-id" "$FAT_ESP/.KERNEL.new.content-id" 2>/dev/null || true
 sync
-log "updated $KERNEL_OUT (backup $KERNEL_BAK)"
+log "updated $KERNEL_OUT (${NEW_SIZE}B, backup $KERNEL_BAK)"

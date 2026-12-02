@@ -18,6 +18,14 @@ COPY system_files /
 
 # Device profiles (gamepad face maps, OpenABL hints). Primary HW → /etc/neoos/device.json.
 COPY devices/ /usr/share/neoos/devices/
+# BSP DTBs + Armada Image/initrd for on-device /KERNEL (ADR 0007).
+# neoos-bootimg-update prefers cmdline-repack of existing /KERNEL; these pins
+# are the cold-build fallback — never Fedora BLS vmlinuz/initrd.
+COPY vendor/linux-neoos/boot/dtbs/ /usr/lib/neoos/dtb/qcom/
+COPY vendor/linux-neoos/boot/from-armada-20261109/Image \
+     vendor/linux-neoos/boot/from-armada-20261109/initramfs-7.2.6.img \
+     /usr/lib/neoos/boot/
+RUN mv /usr/lib/neoos/boot/initramfs-7.2.6.img /usr/lib/neoos/boot/initramfs.img
 RUN mkdir -p /etc/neoos \
       && cp /usr/share/neoos/devices/ayn/odin2/device.json /etc/neoos/device.json
 
@@ -52,6 +60,7 @@ RUN dnf -y install \
       python3-evdev \
       cloud-utils-growpart e2fsprogs \
       rsync android-tools parted gdisk btrfs-progs \
+      python3-gobject \
       fex-emu fex-emu-filesystem fex-emu-rootfs-fedora fex-emu-thunks \
       && dnf -y install /tmp/neoos-rpms/*.rpm \
       && rm -rf /tmp/neoos-rpms \
@@ -95,12 +104,15 @@ RUN dnf -y install \
            /usr/bin/export-gpu \
            /usr/bin/neostation \
            /usr/bin/neoos-host \
+           /usr/bin/neoos-installer \
            /usr/bin/neoos-osk \
            /usr/lib/neostation/neostation \
            /usr/share/gamescope-session-plus/gamescope-session-plus \
            /usr/libexec/neoos/neoos-host \
+           /usr/libexec/neoos/neoos-installer \
            /usr/libexec/neoos/neoos-firstboot \
            /usr/libexec/neoos/neoos-bootimg-update \
+           /usr/libexec/neoos/neoos-bootimg-rollback \
            /usr/libexec/neoos/mk-neoos-bootimg \
            /usr/libexec/neoos/neoos-emu-bridge \
            /usr/libexec/neoos/neoos-usb-gadget \
@@ -121,6 +133,7 @@ RUN dnf -y install \
       && systemctl enable neoos-soc0-overlay.service || true \
       && systemctl enable neoos-ssc.service || true \
       && systemctl enable inputplumber.service || true \
+      && systemctl enable neoos-bootimg-update.service || true \
       && systemctl enable seatd.service || true \
       && systemctl enable neoos-kill-splash.service || true \
       && systemctl --global enable neoos-session-boot.service || true \
@@ -139,12 +152,15 @@ RUN ln -sfn ../usr/lib/os-release /etc/os-release \
       && printf 'neoos\n' >/etc/hostname
 
 # Appliance login user — password set in Game Mode OOBE (no shared default).
+# bootc images often lack video/render/input until sysusers; attach soft.
 RUN mkdir -p /var/home/neoos \
+      && systemd-sysusers || true \
       && if ! id -u neoos >/dev/null 2>&1; then \
-           useradd -M -d /var/home/neoos -G wheel,video,render,input,seat neoos ; \
-         else \
-           usermod -aG video,render,input,seat neoos ; \
+           useradd -M -d /var/home/neoos -G wheel neoos ; \
          fi \
+      && for g in video render input seat; do \
+           getent group "$g" >/dev/null && usermod -aG "$g" neoos || true ; \
+         done \
       && chown -R neoos:neoos /var/home/neoos \
       && passwd -l neoos || true
 
@@ -176,11 +192,13 @@ RUN if [ "$NEOOS_LAB" = "1" ]; then \
         echo "NOTE: no lab/wifi.nmconnection — Wi-Fi not prebaked" >&2 ; \
       fi && \
       rm -f /tmp/lab-authorized_keys /tmp/lab-wifi.nmconnection && \
+      systemd-sysusers || true && \
       if ! id -u neoos-lab >/dev/null 2>&1; then \
-        useradd -M -d /var/home/neoos-lab -G wheel,video,render,input,seat neoos-lab ; \
-      else \
-        usermod -aG video,render,input,seat neoos-lab ; \
+        useradd -M -d /var/home/neoos-lab -G wheel neoos-lab ; \
       fi && \
+      for g in video render input seat; do \
+        getent group "$g" >/dev/null && usermod -aG "$g" neoos-lab || true ; \
+      done && \
       chown -R neoos-lab:neoos-lab /var/home/neoos-lab && \
       touch /var/lib/systemd/linger/neoos-lab && \
       systemctl enable sshd.service && \

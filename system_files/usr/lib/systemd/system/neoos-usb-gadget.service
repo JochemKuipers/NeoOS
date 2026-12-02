@@ -1,12 +1,12 @@
 [Unit]
-Description=NeoOS USB ethernet gadget (lab)
-ConditionPathExists=/etc/neoos/lab
-# Enable only on NEOOS_LAB images
+Description=NeoOS USB ECM gadget (lab SSH)
+After=systemd-modules-load.service
+Conflicts=neoos-usb-host.service
+Before=sshd.service
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-# ponytail: real configfs gadget script in lab package
 ExecStart=/usr/libexec/neoos/neoos-usb-gadget start
 ExecStop=/usr/libexec/neoos/neoos-usb-gadget stop
 

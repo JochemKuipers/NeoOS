@@ -37,14 +37,21 @@ if [[ -z "$KERNEL" || -z "$RAMDISK" ]]; then
   OPTIONS=$(sed -n 's/^options //p' "$BLS" | head -1)
   KERNEL="${BOOT}${LINUX_LINE#/boot}"
   RAMDISK="${BOOT}${INITRD_LINE#/boot}"
-  DTB_DIR="${DTB_DIR:-${BOOT}/dtb/qcom}"
+  if [[ -z "$DTB_DIR" ]]; then
+    DTB_DIR=$(neoos_resolve_dtb_dir "$BOOT" "$BLS") || true
+  fi
 fi
 
 [[ -f "$KERNEL" && -f "$RAMDISK" && -r "$DTB_LIST" ]] || {
   echo "mk-neoos-bootimg: missing kernel/ramdisk/dtb list" >&2
   exit 1
 }
-DTB_DIR="${DTB_DIR:-$(dirname "$KERNEL")/dtb/qcom}"
+if [[ -z "$DTB_DIR" ]]; then
+  DTB_DIR=$(neoos_resolve_dtb_dir "${NEOOS_BOOT:-/boot}") || {
+    echo "mk-neoos-bootimg: no BSP DTB dir" >&2
+    exit 1
+  }
+fi
 
 CMDLINE=$(neoos_bootimg_cmdline "${OPTIONS:-ostree=/ostree/boot.0/placeholder}") || {
   echo "mk-neoos-bootimg: options need ostree=" >&2

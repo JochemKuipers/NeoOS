@@ -50,9 +50,15 @@ EOF
 LOOP=$(losetup -fP --show "$RAW")
 trap 'umount /tmp/neoos-esp 2>/dev/null||true; losetup -d "$LOOP" 2>/dev/null||true' EXIT
 mkdir -p /tmp/neoos-esp
-# p1 may be LOOP + p1
+# Wait for partition nodes (some hosts need partx after -P).
 P1="${LOOP}p1"
-[[ -b "$P1" ]] || P1="${LOOP}1"
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  [[ -b "$P1" ]] && break
+  partx -u "$LOOP" 2>/dev/null || true
+  sleep 0.2
+  [[ -b "$P1" ]] || P1="${LOOP}1"
+done
+[[ -b "$P1" ]] || { echo "finalize: no partition node for $LOOP" >&2; exit 1; }
 fatlabel "$P1" NEOOS 2>/dev/null || true
 mount "$P1" /tmp/neoos-esp
 
