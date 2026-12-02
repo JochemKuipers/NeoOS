@@ -25,8 +25,8 @@ Run **inside NeoStation Game Mode** on first boot (blocking, gamepad + OSK):
 5. Device user password (**required**; no shared default like `deck`/`armada`)
 6. Optional: check OS updates (skip allowed offline)
 7. Optional: Tailscale — **default Skip**
-8. Storage defaults hint (retro→SD, Windows→internal, etc.)
-9. Finish → mark firstboot done → existing NeoStation app setup wizard if needed
+8. Optional: internal install (SD only) + format SD for games when carrying data
+9. Finish → mark firstboot done → NeoStation home (app `SetupWizard` skipped on NeoOS)
 
 UX rules: fullscreen Game Mode, D-pad/A/B navigation, on-screen keyboard for
 secrets, progress dots, resume after reboot (Wi‑Fi remembered; don’t re-ask
@@ -49,6 +49,8 @@ completed steps).
 
 ## Consequences
 
-- App SetupWizard stays for library/ROM onboarding; OS OOBE always runs first on NeoOS.
+- On NeoOS, `OsFirstbootWizard` is the only OOBE; app `SetupWizard` is
+  auto-completed so welcome/language/folder/scan are not asked twice. ROM /
+  art / ES-DE stay in Settings. Non-NeoOS builds keep `SetupWizard` alone.
 - Desktop first login (if user boots Desktop before completing OOBE) should
   redirect to Game Mode firstboot or show the same wizard — prefer Game Mode.

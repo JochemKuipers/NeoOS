@@ -5,7 +5,18 @@ use std::io::{Read, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 
+/// Legacy root path — prefer [`default_socket_path`] (session runtime dir).
 pub const DEFAULT_SOCK: &str = "/run/neoos-osk.sock";
+
+/// `$XDG_RUNTIME_DIR/neoos-osk.sock`, else [`DEFAULT_SOCK`].
+pub fn default_socket_path() -> PathBuf {
+    if let Ok(dir) = std::env::var("XDG_RUNTIME_DIR") {
+        if !dir.is_empty() {
+            return PathBuf::from(dir).join("neoos-osk.sock");
+        }
+    }
+    PathBuf::from(DEFAULT_SOCK)
+}
 
 #[derive(Debug, Clone)]
 pub enum Command {

@@ -60,23 +60,26 @@ for _ in 1 2 3 4 5 6 7 8 9 10; do
 done
 [[ -b "$P1" ]] || { echo "finalize: no partition node for $LOOP" >&2; exit 1; }
 fatlabel "$P1" NEOOS 2>/dev/null || true
-mount "$P1" /tmp/neoos-esp
 
+# Do NOT keep ESP mounted across make-bootimg: that script losetups the same
+# raw again and mounts p1 itself. Two mounts of one FAT = corrupt KERNEL
+# (dirent size set, cluster chain empty → EIO on read).
 if [[ -n "$OPENABL_DIR" && -d "$OPENABL_DIR" ]]; then
+  mount "$P1" /tmp/neoos-esp
   mkdir -p /tmp/neoos-esp/openabl
   cp -a "$OPENABL_DIR"/. /tmp/neoos-esp/openabl/
+  umount /tmp/neoos-esp
 fi
 
-# Stage /KERNEL if boot partition has a deploy
 if [[ -x "$MAKE_BOOTIMG" ]]; then
   "$MAKE_BOOTIMG" "$RAW" || echo "finalize: make-bootimg deferred (no deploy yet)"
 fi
 
 # OpenABL lists \EFI\BOOT\BOOTAA64.EFI alongside /KERNEL; Fedora's EFI stub
 # steals the menu and boots the wrong stack. Keep ESP = KERNEL only.
+mount "$P1" /tmp/neoos-esp
 rm -rf /tmp/neoos-esp/EFI
 sync
-
 umount /tmp/neoos-esp
 losetup -d "$LOOP"
 trap - EXIT

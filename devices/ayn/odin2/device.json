@@ -6,7 +6,7 @@
   "soc": "sm8550",
   "image_slug": "ayn-odin2",
   "openabl": true,
-  "notes": "Primary NeoOS target. Backup abl_a/abl_b before OpenABL.",
+  "notes": "Primary NeoOS target. Backup abl_a/abl_b before OpenABL. linux_joydev_face is Xbox-order because InputPlumber NeoOS Odin2 Nintendo Face remaps physical Nintendo A/B/X/Y onto the virtual Xbox pad — do not put raw Odin indices here or face buttons double-swap.",
   "gamepad": {
     "match": {
       "name_contains": "Odin2 Gamepad",
@@ -20,8 +20,8 @@
       "BTN_WEST": "y"
     },
     "linux_joydev_face": {
-      "0": "b",
-      "1": "a",
+      "0": "a",
+      "1": "b",
       "2": "x",
       "3": "y"
     },

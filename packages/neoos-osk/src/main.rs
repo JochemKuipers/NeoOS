@@ -26,8 +26,8 @@ struct Cli {
     #[command(subcommand)]
     cmd: Option<Cmd>,
 
-    /// Unix socket path
-    #[arg(long, global = true, default_value = ipc::DEFAULT_SOCK)]
+    /// Unix socket path (default: $XDG_RUNTIME_DIR/neoos-osk.sock)
+    #[arg(long, global = true, default_value_os_t = ipc::default_socket_path())]
     socket: PathBuf,
 
     /// Wayland display name under $XDG_RUNTIME_DIR (default: gamescope-0)

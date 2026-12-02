@@ -46,6 +46,10 @@ pub struct Daemon {
     echo_until: Option<Instant>,
     echo_ch: Option<String>,
     gamepad_badges: bool,
+    /// Ignore A until the open-OSK press is released (else it types the focused key).
+    skip_open_a: bool,
+    /// Why the board last closed — Flutter polls this to run onDone on Enter.
+    close_reason: Option<&'static str>,
 }
 
 struct AltState {
@@ -121,6 +125,8 @@ impl Daemon {
             echo_until: None,
             echo_ch: None,
             gamepad_badges: true,
+            skip_open_a: false,
+            close_reason: None,
         })
     }
 
@@ -155,12 +161,13 @@ impl Daemon {
                 Command::Ping => "pong".into(),
                 Command::Status => {
                     format!(
-                        "visible={} layer={} opacity={:.2} theme={} layout={}",
+                        "visible={} layer={} opacity={:.2} theme={} layout={} close={}",
                         self.visible,
                         self.layer.as_str(),
                         self.theme.key_opacity,
                         if self.theme.dark { "dark" } else { "light" },
-                        self.layout.file.id()
+                        self.layout.file.id(),
+                        self.close_reason.unwrap_or("-"),
                     )
                 }
                 Command::Show(theme) => {
@@ -217,8 +224,16 @@ impl Daemon {
         let Some(pad) = self.pad.as_mut() else {
             return Ok(());
         };
+        let suppress_a = self.skip_open_a;
         let actions = pad.poll()?;
+        // Drop suppress once the open-OSK A is up (tracked across drain/poll).
+        if self.skip_open_a && !pad.a_down() {
+            self.skip_open_a = false;
+        }
         for a in actions {
+            if suppress_a && a == PadAction::A {
+                continue;
+            }
             self.on_pad(a)?;
         }
         Ok(())
@@ -274,6 +289,7 @@ impl Daemon {
                 self.redraw()?;
             }
             PadAction::Start => {
+                self.close_reason = Some("enter");
                 self.do_enter()?;
                 self.hide()?;
             }
@@ -403,14 +419,16 @@ impl Daemon {
     }
 
     fn show(&mut self) -> Result<()> {
-        if self.visible {
-            // Re-show still redraws (theme may have changed).
-            return self.redraw();
-        }
+        // Fresh board every open (layer / shift / focus / alts).
+        self.reset_typing_state();
+        self.close_reason = None;
+        let already = self.visible;
         self.visible = true;
-        self.ghost = false;
         if let Some(pad) = self.pad.as_mut() {
             let _ = pad.grab();
+            pad.drain();
+            // Opening A is often still held / queued — suppress until release.
+            self.skip_open_a = true;
         }
         // Grab panel only while visible: pod hits → OSK, elsewhere → uinput pass.
         if let Some(touch) = self.touch.as_mut() {
@@ -423,13 +441,33 @@ impl Daemon {
                 eprintln!("neoos-osk: gamescope_input_method ready");
             }
         }
+        let _ = already;
         self.redraw()?;
         Ok(())
+    }
+
+    fn reset_typing_state(&mut self) {
+        self.layer = LayerId::Letters;
+        self.shift_oneshot = false;
+        self.caps = false;
+        self.focus = Focus::default_left();
+        self.ghost = false;
+        self.peek = false;
+        self.alts = None;
+        self.echo_until = None;
+        self.echo_ch = None;
+        self.hold_started = None;
+        self.hold_id = None;
+        self.skip_open_a = false;
+        let _ = self.overlay.hide_alts();
     }
 
     fn hide(&mut self) -> Result<()> {
         if !self.visible {
             return Ok(());
+        }
+        if self.close_reason.is_none() {
+            self.close_reason = Some("hide");
         }
         self.visible = false;
         self.alts = None;
@@ -614,6 +652,7 @@ impl Daemon {
             }
             "backspace" => self.do_backspace(),
             "enter" => {
+                self.close_reason = Some("enter");
                 self.do_enter()?;
                 self.hide()
             }

@@ -1,4 +1,7 @@
-# Appliance user may run neoos-host as root (OOBE password, Wi‑Fi, install, …).
+# Appliance (+ lab SSH) users may run neoos-host as root (OOBE password, Wi‑Fi, install, …).
 # Command path must stay the libexec script — /usr/bin/neoos-host is a sudo wrapper.
+# neoos-lab is lab-only SSH; without this, Game Mode under that uid hides NeoOS System/Restart.
 neoos ALL=(root) NOPASSWD: /usr/libexec/neoos/neoos-host
+neoos-lab ALL=(root) NOPASSWD: /usr/libexec/neoos/neoos-host
 Defaults:neoos !requiretty
+Defaults:neoos-lab !requiretty

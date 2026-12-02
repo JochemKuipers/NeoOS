@@ -14,6 +14,9 @@ ARG NEOOS_LAB=0
 ARG NEOOS_DESKTOP=0
 # Stage GE-Proton via `just fetch-proton-ge` then --build-arg NEOOS_PROTON=1
 ARG NEOOS_PROTON=0
+# Unique per bake (Justfile: neoos-build-id.sh). Stale/cached tags lack this label.
+ARG NEOOS_BUILD_ID=unset
+LABEL org.neoos.build_id="${NEOOS_BUILD_ID}"
 COPY system_files /
 
 # Device profiles (gamepad face maps, OpenABL hints). Primary HW → /etc/neoos/device.json.
@@ -148,8 +151,15 @@ RUN dnf -y install \
 # branding back last so getty/hostname/DEFAULT_HOSTNAME are ours.
 COPY system_files/usr/lib/os-release /usr/lib/os-release
 COPY system_files/etc/hostname /etc/hostname
+# Re-declare so the stamp RUN sees the build-arg (Docker ARG scope ends at FROM).
+ARG NEOOS_BUILD_ID=unset
 RUN ln -sfn ../usr/lib/os-release /etc/os-release \
-      && printf 'neoos\n' >/etc/hostname
+      && printf 'neoos\n' >/etc/hostname \
+      && if [ "$NEOOS_BUILD_ID" != "unset" ]; then \
+           sed -i "s/^BUILD_ID=.*/BUILD_ID=\"${NEOOS_BUILD_ID}\"/" /usr/lib/os-release \
+             && mkdir -p /usr/share/neoos \
+             && printf '%s\n' "$NEOOS_BUILD_ID" >/usr/share/neoos/build-id ; \
+         fi
 
 # Appliance login user — password set in Game Mode OOBE (no shared default).
 # bootc images often lack video/render/input until sysusers; attach soft.

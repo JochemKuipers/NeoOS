@@ -3,6 +3,8 @@ Description=NeoOS start default session (Game Mode or Desktop)
 After=graphical-session-pre.target default.target
 # VolUp+VolDown during splash → skip graphical session for getty.
 ConditionPathExists=!/run/armada/verbose
+# Root SSH also gets a user@.service; never start Game Mode there (dual NS / root HOME).
+ConditionUser=neoos
 
 [Service]
 Type=oneshot

@@ -1,5 +1,5 @@
-# NeoOS: Odin 2 face is Nintendo-labelled. InputPlumber rsinput1 only swaps
-# North/West; also swap South/East so physical A (east) → Xbox A / B → Xbox B.
+# NeoOS: Odin 2 face is Nintendo-labelled. Remap to Xbox face so NeoStation /
+# neoos-osk see physical A/B/X/Y labels as Xbox South/East/West/North.
 version: 1
 kind: DeviceProfile
 name: NeoOS Odin2 Nintendo Face
@@ -18,6 +18,20 @@ mapping:
     target_events:
       - gamepad:
           button: South
+  - name: North to West (X label)
+    source_event:
+      gamepad:
+        button: North
+    target_events:
+      - gamepad:
+          button: West
+  - name: West to North (Y label)
+    source_event:
+      gamepad:
+        button: West
+    target_events:
+      - gamepad:
+          button: North
   - name: LeftTop
     source_event:
       gamepad:

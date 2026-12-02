@@ -7,6 +7,8 @@ After=gnome-keyring-daemon.service
 Conflicts=neoos-desktop.service
 # VolUp+VolDown during splash sets this; skip Game Mode so getty owns the VT.
 ConditionPathExists=!/run/armada/verbose
+# Seat user only — root user systemd (SSH) must not launch a second CLIENTCMD.
+ConditionUser=neoos
 # Audio + secrets before NeoStation (SoLoud via Pulse; flutter_secure_storage via libsecret).
 Wants=neoos-osk.service
 Wants=pipewire.socket pipewire-pulse.socket wireplumber.service

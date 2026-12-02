@@ -1,7 +1,9 @@
 # NeoOS firstboot OOBE (SteamOS-shaped)
 
-This is the **OS** out-of-box experience, not the NeoStation ROM/library
-`SetupWizard`. On NeoOS it runs **first**, blocking Game Mode until done.
+This is the **only** out-of-box experience on NeoOS images. It runs in Game
+Mode until done. The stock NeoStation `SetupWizard` (welcome / language / ROM
+folder / scan / ES-DE / art pack) is **not** shown on NeoOS — those duplicates
+are skipped and library setup lives in Settings.
 
 ## SteamOS parity (mapped)
 
@@ -12,10 +14,9 @@ This is the **OS** out-of-box experience, not the NeoStation ROM/library
 | Timezone | Timezone (geo-detect after network when possible) |
 | Steam account | **Local user password** (no shared default) |
 | System update | Optional OS update check (`bootc`/channel) |
-| Enter Game Mode | Enter NeoStation (then app SetupWizard if needed) |
+| Enter Game Mode | Enter NeoStation home (no second wizard) |
 | — | Tailscale optional (default Skip) |
-| — | Storage defaults hint |
-| — | Internal install (default Skip; SD only) + carry-over |
+| — | Internal install (default Skip; SD only) + carry-over / format SD |
 
 ## Flow
 
@@ -30,34 +31,33 @@ flowchart TD
   tz --> pw[Set password]
   pw --> upd[Updates optional]
   upd --> ts[Tailscale skip default]
-  ts --> stor[Storage hint]
-  stor --> internal{Internal install?}
+  ts --> internal{Internal install?}
   internal -->|Skip default| done[neoos-firstboot complete]
-  internal -->|Install| preset[Android size preset]
-  preset --> carry[Carry-over none / minimal / full]
-  carry -->|none| apply[neoos-installer apply]
-  carry -->|minimal/full| fmtSd[Format SD for games? skip default]
-  fmtSd --> apply
-  apply --> done
-  done --> appwiz[App SetupWizard if needed]
-  gate -->|yes| appwiz
-  appwiz --> home[NeoStation home]
+  internal -->|Configure| size[Android GiB slider + destroy ack]
+  size -->|Install| apply[neoos-installer apply]
+  apply --> fmtSd[Format SD for games?]
+  fmtSd -->|Queue or skip| done
+  done --> home[NeoStation home]
+  gate -->|yes| home
 ```
 
 ### Internal install (optional, skip by default)
 
 Only offered when NeoOS is **booted from SD** and UFS can take an install.
-Primary action is **Skip**. Choosing Install asks:
+Primary footer action is **Skip**. The body is:
 
-1. Android size preset (keep large / balanced / NeoOS large)
-2. Carry-over: **none** | **minimal** (NeoStation + Wi‑Fi + SSH; no games/ROMs) |
-   **full** (entire `/var/home`)
-3. If carry ≠ none: **Format SD for game storage?** (skip default) — queues wipe
-   for after internal boot
-4. Apply (factory-resets Android userdata when shrinking; does not flash OpenABL)
+1. Android size **GiB slider** (recommended chips + free drag) when resizing
+2. **I AM SURE THIS WILL DESTROY ALL DATA** checkbox → enables
+   **INSTALL TO INTERNAL**
+3. After success: **Format SD for game storage?** (ack + action queues wipe
+   for after internal boot; Skip keeps SD as recovery)
+4. Done: open **OpenABL**, set Boot source to **Internal** or **Auto**, then
+   Start — **Reboot to OpenABL** (`RebootBootloader`) or normal Restart
 
-Then: power off → boot internal. Host APIs: `InternalInstallDetect`,
-`InternalInstallApply`, `FormatSdDetect`, `FormatSdApply`.
+Carry-over defaults to **minimal**. Does not flash OpenABL.
+
+Host APIs: `InternalInstallDetect`, `InternalInstallApply`, `FormatSdQueue`,
+`FormatSdDetect`, `FormatSdApply`, `RebootBootloader`.
 
 Same Install path is offered later in **Settings → NeoOS System** when still
 on SD. After internal boot, **Format SD for games** appears when an SD is

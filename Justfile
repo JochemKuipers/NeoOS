@@ -52,7 +52,8 @@ stage-neostation-bundle:
     echo "staged $dst ($(du -sh "$dst" | cut -f1))"
 
 # Native Flutter linux-arm64 on Kirby lab tablet (see docs/dev/AARCH64_BUILDER.md)
-kirby := env("NEOOS_KIRBY", "jochem@192.168.7.2")
+# USB gadget 192.168.7.2 or Wi-Fi kirby.local / 192.168.2.29
+kirby := env("NEOOS_KIRBY", "jochem@192.168.2.29")
 # kirby (default, fast) | qemu (docker build-linux-arm.sh)
 neostation-builder := env("NEOOS_NEOSTATION_BUILD", "kirby")
 
@@ -69,7 +70,13 @@ pull-neostation-kirby:
     rm -rf out/neostation && mkdir -p out/neostation
     tar -C out/neostation -xzf /tmp/neostation-arm64-bundle.tgz
     just stage-neostation-bundle
-    echo "bundle ready under packages/neostation/bundle"
+    # Fail closed: refuse a bundle that lacks NeoOS fork markers
+    test -f packages/neostation/bundle/lib/libapp.so
+    test -x packages/neostation/bundle/neostation
+    strings packages/neostation/bundle/lib/libapp.so | grep -q NeoOsHostService
+    strings packages/neostation/bundle/lib/libapp.so | grep -q os_firstboot
+    grep -q neoos packages/neostation/bundle/data/flutter_assets/version.json
+    echo "bundle ready under packages/neostation/bundle ($(cat packages/neostation/bundle/data/flutter_assets/version.json))"
 
 # Recompile NeoStation + OSK into Containerfile staging dirs (required before image bake).
 # ponytail: drop once CI publishes signed arm64 release artifacts we can pin.
@@ -93,29 +100,41 @@ rebuild-frontends: build-osk-arm
     test -x packages/neostation/bundle/neostation
     echo "rebuild-frontends ok (osk + neostation staged)"
 
+# Shared: unique build id for container labels / os-release BUILD_ID.
+_neoos-build-id := `bash tools/image/neoos-build-id.sh`
+
 # Build bootc container (docker buildx + qemu on amd64 — keep slim; Plasma = NEOOS_DESKTOP=1)
 build-image: rebuild-frontends
     #!/usr/bin/env bash
     set -euo pipefail
+    bid="$(bash tools/image/neoos-build-id.sh)"
     : > lab-authorized_keys
     : > lab-wifi.nmconnection
     trap 'rm -f lab-authorized_keys lab-wifi.nmconnection' EXIT
-    docker buildx build --platform linux/arm64 --load -t localhost/neoos:dev -f Containerfile .
+    docker buildx build --platform linux/arm64 --load -t localhost/neoos:dev \
+      --build-arg "NEOOS_BUILD_ID=${bid}" -f Containerfile .
+    mkdir -p out/bootc-image
+    printf '%s\n' "$bid" >out/bootc-image/last-build-id-dev.txt
 
 # Full Plasma (slow under qemu — prefer native arm64)
 build-image-desktop: rebuild-frontends
     #!/usr/bin/env bash
     set -euo pipefail
+    bid="$(bash tools/image/neoos-build-id.sh)"
     : > lab-authorized_keys
     : > lab-wifi.nmconnection
     trap 'rm -f lab-authorized_keys lab-wifi.nmconnection' EXIT
     docker buildx build --platform linux/arm64 --load -t localhost/neoos:desktop \
-      --build-arg NEOOS_DESKTOP=1 -f Containerfile .
+      --build-arg NEOOS_DESKTOP=1 \
+      --build-arg "NEOOS_BUILD_ID=${bid}" -f Containerfile .
+    mkdir -p out/bootc-image
+    printf '%s\n' "$bid" >out/bootc-image/last-build-id-desktop.txt
 
 # Lab image flavor (sshd + USB gadget + root:neoos; needs lab/authorized_keys)
 build-lab: rebuild-frontends
     #!/usr/bin/env bash
     set -euo pipefail
+    bid="$(bash tools/image/neoos-build-id.sh)"
     if [[ ! -s lab/authorized_keys ]]; then
       echo "missing lab/authorized_keys — copy your .pub there (gitignored)" >&2
       exit 1
@@ -129,7 +148,10 @@ build-lab: rebuild-frontends
     fi
     trap 'rm -f lab-authorized_keys lab-wifi.nmconnection' EXIT
     docker buildx build --platform linux/arm64 --load -t localhost/neoos:lab \
-      --build-arg NEOOS_LAB=1 -f Containerfile .
+      --build-arg NEOOS_LAB=1 \
+      --build-arg "NEOOS_BUILD_ID=${bid}" -f Containerfile .
+    mkdir -p out/bootc-image
+    printf '%s\n' "$bid" >out/bootc-image/last-build-id-lab.txt
 
 # Syntax-check image / bootimg scripts
 check-image:
@@ -138,6 +160,9 @@ check-image:
     bash -n tools/image/make-bootimg.sh
     bash -n tools/image/rebrand-armada-splash-initrd.sh
     bash -n tools/image/finalize-neoos-image.sh
+    bash -n tools/image/neoos-build-id.sh
+    bash -n tools/image/require-fresh-container.sh
+    bash -n tools/image/prune-old-builds.sh
     bash -n system_files/usr/libexec/neoos/neoos-verbose-console
     bash -n system_files/usr/bin/neoos-session-select
     bash -n packages/installer/neoos-installer
@@ -151,15 +176,25 @@ check-image:
 finalize-image RAW:
     sudo tools/image/finalize-neoos-image.sh {{RAW}}
 
+# Drop disk.raw backups + unstamped localhost/neoos images
+prune-builds:
+    bash tools/image/prune-old-builds.sh --containers
 
 # Build raw disk image from local bootc container (native arm64 preferred).
 # Tag: NEOOS_IMAGE_TAG=lab|dev|desktop (default lab).
+# Refuses stale/unstamped tags unless NEOOS_ALLOW_STALE=1.
 build-raw-image:
     #!/usr/bin/env bash
     set -euo pipefail
     tag="${NEOOS_IMAGE_TAG:-lab}"
+    bash tools/image/require-fresh-container.sh "$tag"
+    # Never accumulate disk.raw.prev / .bak next to a new bake
+    bash tools/image/prune-old-builds.sh
     sudo podman pull quay.io/centos-bootc/bootc-image-builder:latest
-    mkdir -p out/bootc-image
+    mkdir -p out/bootc-image/image
+    # Replace live raw atomically after bake — wipe first so a failed run cannot
+    # leave a mix of old GPT + new metadata.
+    sudo rm -f out/bootc-image/image/disk.raw out/bootc-image/image/disk.raw.*
     sudo podman run --rm --privileged --network=host \
       --security-opt label=disable \
       -v "$(pwd)/out/bootc-image:/output" \
@@ -167,9 +202,18 @@ build-raw-image:
       quay.io/centos-bootc/bootc-image-builder:latest \
       --type raw --rootfs ext4 --use-librepo=True \
       "localhost/neoos:${tag}"
+    bid=$(podman inspect "localhost/neoos:${tag}" --format json 2>/dev/null \
+      | python3 -c 'import json,sys; d=json.load(sys.stdin); print((d[0] if isinstance(d,list) else d).get("Config",{}).get("Labels",{}) or {}).get("org.neoos.build_id","")' \
+      || true)
+    printf '%s\n' "${bid:-unknown}" >"out/bootc-image/last-build-id-${tag}.txt"
+    echo "build-raw-image: disk.raw from localhost/neoos:${tag} build_id=${bid:-unknown}"
 
-# Finalize and flash local raw image to SD
+# Finalize and flash local raw image to SD (refuses stale container first)
 flash-local-image RAW DISK:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tag="${NEOOS_IMAGE_TAG:-lab}"
+    bash tools/image/require-fresh-container.sh "$tag"
     sudo tools/image/finalize-neoos-image.sh {{RAW}}
     sudo tools/sd-writer/neoos-write-sd --image {{RAW}} --disk {{DISK}} --yes
 

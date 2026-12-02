@@ -70,9 +70,9 @@ Do not block M2 on W1–W3.
 
 ## Firstboot (OS OOBE)
 
-SteamOS-shaped Game Mode wizard **before** the app library SetupWizard:
+SteamOS-shaped Game Mode wizard (sole NeoOS OOBE; app SetupWizard skipped):
 welcome → language → Wi‑Fi → timezone → password → updates (optional) →
-Tailscale (skip default) → storage hint. See
+Tailscale (skip default) → internal install (SD only). See
 [`NEOSTATION_FIRSTBOOT.md`](NEOSTATION_FIRSTBOOT.md) and ADR 0010.
 
 ## Host integration

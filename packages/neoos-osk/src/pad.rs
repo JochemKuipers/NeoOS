@@ -36,14 +36,28 @@ pub struct Pad {
     held_dir: Option<PadAction>,
     /// Analog LT/RT last pressed (edge-fire once per pull).
     trigger_down: [bool; 2],
+    /// Press thresholds for LT/RT from absinfo (~25% of range).
+    /// Odin ABS_Z/RZ ≈ 0..1552; Xbox virtual ≈ 0..255 — a fixed 400 never fires on Xbox.
+    trigger_press: [i32; 2],
+    /// South/A currently down (for ignoring the open-OSK press).
+    a_down: bool,
 }
 
 impl Pad {
+    /// Open the handheld pad for OSK grab.
+    ///
+    /// Prefer the raw Odin source. When InputPlumber hides it (`c---------`),
+    /// fall back to the virtual Xbox target — that one is seat-readable and
+    /// already has Nintendo→Xbox face remap applied, so use Xbox face labels.
     pub fn open_odin() -> Result<Self> {
-        let face = FaceMap::load();
-        let path = find_odin_pad().context("find AYN Odin2 Gamepad")?;
+        let (path, face) = openable_pad().context("find gamepad (Odin source or Xbox target)")?;
         let device = Device::open(&path).with_context(|| format!("open {}", path.display()))?;
         device.set_nonblocking(true).context("pad O_NONBLOCK")?;
+        let trigger_press = trigger_thresholds(&device);
+        eprintln!(
+            "neoos-osk: trigger press LT>={} RT>={}",
+            trigger_press[0], trigger_press[1]
+        );
         Ok(Self {
             device,
             path,
@@ -52,11 +66,17 @@ impl Pad {
             last_repeat: Instant::now(),
             held_dir: None,
             trigger_down: [false, false],
+            trigger_press,
+            a_down: false,
         })
     }
 
     pub fn path(&self) -> &Path {
         self.path.as_path()
+    }
+
+    pub fn a_down(&self) -> bool {
+        self.a_down
     }
 
     pub fn grab(&mut self) -> Result<()> {
@@ -74,12 +94,45 @@ impl Pad {
         }
     }
 
+    /// Drop queued events (call after grab so the open-OSK A does not type).
+    pub fn drain(&mut self) {
+        loop {
+            let batch = match self.device.fetch_events() {
+                Ok(iter) => {
+                    let v: Vec<_> = iter.collect();
+                    if v.is_empty() {
+                        break;
+                    }
+                    v
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break,
+                Err(_) => break,
+            };
+            for ev in batch {
+                if let EventSummary::Key(_, key, value) = ev.destructure() {
+                    if self.map_key(key) == Some(PadAction::A) {
+                        self.a_down = value != 0;
+                    }
+                }
+            }
+        }
+        self.held_dir = None;
+        self.trigger_down = [false, false];
+    }
+
     pub fn poll(&mut self) -> Result<Vec<PadAction>> {
         let mut out = Vec::new();
         let fetched = {
             match self.device.fetch_events() {
                 Ok(e) => e.collect::<Vec<_>>(),
                 Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => Vec::new(),
+                // Device yanked / IP recreate — keep daemon alive; show() will re-grab.
+                Err(e)
+                    if e.kind() == std::io::ErrorKind::NotFound || e.raw_os_error() == Some(19) =>
+                {
+                    self.grabbed = false;
+                    Vec::new()
+                }
                 Err(e) => return Err(e.into()),
             }
         };
@@ -91,6 +144,9 @@ impl Pad {
                 EventSummary::Key(_, key, value) => {
                     let pressed = value != 0;
                     if let Some(a) = self.map_key(key) {
+                        if a == PadAction::A {
+                            self.a_down = pressed;
+                        }
                         if matches!(
                             a,
                             PadAction::DpadUp
@@ -113,8 +169,7 @@ impl Pad {
                 EventSummary::AbsoluteAxis(_, axis, value) => {
                     if let Some(a) = self.face.trigger_for(axis) {
                         let idx = usize::from(a == PadAction::Rt);
-                        // Odin ABS_Z/RZ: 0..~1552. Fire once above ~25%.
-                        let pressed = value >= TRIGGER_PRESS;
+                        let pressed = value >= self.trigger_press[idx];
                         if pressed && !self.trigger_down[idx] {
                             out.push(a);
                         }
@@ -210,12 +265,31 @@ impl Drop for Pad {
     }
 }
 
-/// Analog trigger press threshold (Odin max ≈ 1552).
-const TRIGGER_PRESS: i32 = 400;
+/// LT/RT press thresholds from absinfo (~25% of axis range). Fallback 64 works
+/// for both Odin (~1552 max) and Xbox virtual (255 max).
+fn trigger_thresholds(device: &Device) -> [i32; 2] {
+    let mut out = [64, 64];
+    let Ok(infos) = device.get_absinfo() else {
+        return out;
+    };
+    for (axis, info) in infos {
+        let idx = match axis {
+            AbsoluteAxisCode::ABS_Z | AbsoluteAxisCode::ABS_BRAKE => 0,
+            AbsoluteAxisCode::ABS_RZ | AbsoluteAxisCode::ABS_GAS => 1,
+            _ => continue,
+        };
+        let span = (info.maximum() - info.minimum()).max(1);
+        out[idx] = info.minimum() + span / 4;
+    }
+    out
+}
 
-fn find_odin_pad() -> Option<PathBuf> {
+/// `(path, face)` for the first openable pad. Odin source uses device.json
+/// Nintendo labels; InputPlumber's Xbox virtual pad uses Xbox face map.
+fn openable_pad() -> Option<(PathBuf, FaceMap)> {
     let dir = Path::new("/dev/input");
     let entries = std::fs::read_dir(dir).ok()?;
+    let mut xbox: Option<PathBuf> = None;
     for ent in entries.flatten() {
         let name = ent.file_name();
         let name = name.to_string_lossy();
@@ -223,13 +297,16 @@ fn find_odin_pad() -> Option<PathBuf> {
             continue;
         }
         let path = ent.path();
-        if let Ok(dev) = Device::open(&path) {
-            let n = dev.name().unwrap_or("");
-            if n.contains("Odin2 Gamepad") || n.contains("Odin 2 Gamepad") {
-                return Some(path);
-            }
+        let Ok(dev) = Device::open(&path) else {
+            continue;
+        };
+        let n = dev.name().unwrap_or("");
+        if n.contains("Odin2 Gamepad") || n.contains("Odin 2 Gamepad") {
+            return Some((path, FaceMap::load()));
+        }
+        if xbox.is_none() && (n.contains("X-Box") || n.contains("Xbox") || n.contains("xpad")) {
+            xbox = Some(path);
         }
     }
-    let p = PathBuf::from("/dev/input/event4");
-    if p.exists() { Some(p) } else { None }
+    xbox.map(|path| (path, FaceMap::xbox_default()))
 }

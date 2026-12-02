@@ -280,13 +280,15 @@ if [ -n "$VULKAN_ADAPTER" ]; then
 	GAMESCOPECMD+=" --prefer-vk-device $VULKAN_ADAPTER"
 fi
 
-# Attempt to fallback to a desktop session if something goes wrong too many times
-short_session_tracker_file="/tmp/chimeraos-short-session-tracker"
+# Attempt to fallback to a desktop session if something goes wrong too many times.
+# Use $XDG_RUNTIME_DIR so root/lab probes cannot leave a root-owned /tmp tracker
+# that blocks the appliance user from recording failures.
+short_session_tracker_file="${XDG_RUNTIME_DIR:-/tmp}/chimeraos-short-session-tracker"
 short_session_duration=60
 short_session_count_before_reset=5
 SECONDS=0
 
-short_session_count=$(wc <"$short_session_tracker_file" -l)
+short_session_count=$(wc <"$short_session_tracker_file" -l 2>/dev/null || echo 0)
 
 if [[ "$short_session_count" -ge "$short_session_count_before_reset" ]]; then
 	echo >&2 "gamescope-session-plus: detected broken ${CLIENT} or gamescope failure, will try to reset the session"
@@ -294,7 +296,7 @@ if [[ "$short_session_count" -ge "$short_session_count_before_reset" ]]; then
 	short_session_recover
 
 	# rearm
-	rm "$short_session_tracker_file"
+	rm -f "$short_session_tracker_file"
 	exit 1
 fi
 
@@ -302,7 +304,10 @@ fi
 $GAMESCOPECMD &
 gamescope_pid="$!"
 
-if read -r -t 5 response_x_display response_wl_display <>"$socket"; then
+# Odin 2 (SM8550/Turnip) often needs >5s before the -R startup socket answers;
+# a too-short timeout kills a healthy compositor and NeoStation never starts —
+# so NeoOS System / Restart never appear (those need neoos-host from a live shell).
+if read -r -t 30 response_x_display response_wl_display <>"$socket"; then
 	export DISPLAY="$response_x_display"
 	export GAMESCOPE_WAYLAND_DISPLAY="$response_wl_display"
 	# We're done!

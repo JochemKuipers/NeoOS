@@ -951,41 +951,45 @@ def finalize_appliance(target: Path) -> None:
     # the ostree /etc seed — without it linger/Game Mode never starts (black screen).
     ensure_appliance_user(root)
 
-    # Linger + session-boot for appliance users present after var seed.
+    # Linger + session-boot for the appliance shell user only.
+    # neoos-lab is SSH/lab — enabling Game Mode there races seatd/DRM with neoos
+    # and used to hide NeoOS System/Restart (no neoos-host sudoers).
     linger = target / "var/lib/systemd/linger"
     linger.mkdir(parents=True, exist_ok=True)
     homes = target / "var/home"
-    for user in ("neoos", "neoos-lab"):
-        home = homes / user
-        if not home.is_dir() and user == "neoos":
-            # Ensure neoos home exists for firstboot / linger.
-            home.mkdir(parents=True, exist_ok=True)
-        if not home.is_dir():
-            continue
-        (linger / user).touch()
-        wants_user = home / ".config/systemd/user/default.target.wants"
-        wants_user.mkdir(parents=True, exist_ok=True)
-        boot_unit = "neoos-session-boot.service"
-        if not (root / "usr/lib/systemd/user" / boot_unit).is_file():
-            boot_unit = "neoos-gamemode.service"
-        link = wants_user / boot_unit
-        link.unlink(missing_ok=True)
-        link.symlink_to(f"/usr/lib/systemd/user/{boot_unit}")
-        # Ownership: match passwd uid/gid when known, else home owner.
-        try:
-            uid, gid = _user_ids(root, user)
-            if uid is None:
-                st = home.stat()
-                uid, gid = st.st_uid, st.st_gid
-            shutil.chown(home, user=uid, group=gid)
-            cfg = home / ".config"
-            if cfg.is_dir():
-                shutil.chown(cfg, user=uid, group=gid)
-                for dirpath, dirnames, filenames in os.walk(cfg):
-                    for name in dirnames + filenames:
-                        shutil.chown(Path(dirpath) / name, user=uid, group=gid)
-        except (LookupError, KeyError, OSError, PermissionError):
-            pass
+    user = "neoos"
+    home = homes / user
+    if not home.is_dir():
+        # Ensure neoos home exists for firstboot / linger.
+        home.mkdir(parents=True, exist_ok=True)
+    (linger / user).touch()
+    # Drop lab linger so a leftover neoos-lab Game Mode cannot steal the seat.
+    (linger / "neoos-lab").unlink(missing_ok=True)
+    wants_user = home / ".config/systemd/user/default.target.wants"
+    wants_user.mkdir(parents=True, exist_ok=True)
+    boot_unit = "neoos-session-boot.service"
+    if not (root / "usr/lib/systemd/user" / boot_unit).is_file():
+        boot_unit = "neoos-gamemode.service"
+    link = wants_user / boot_unit
+    link.unlink(missing_ok=True)
+    link.symlink_to(f"/usr/lib/systemd/user/{boot_unit}")
+    lab_wants = homes / "neoos-lab/.config/systemd/user/default.target.wants"
+    if lab_wants.is_dir():
+        (lab_wants / "neoos-session-boot.service").unlink(missing_ok=True)
+        (lab_wants / "neoos-gamemode.service").unlink(missing_ok=True)
+    # Ownership: whole home must be neoos — root-owned ~/.config/neoos from
+    # carry/install makes session-boot fail (splash already dead → long black).
+    try:
+        uid, gid = _user_ids(root, user)
+        if uid is None:
+            st = home.stat()
+            uid, gid = st.st_uid, st.st_gid
+        for dirpath, dirnames, filenames in os.walk(home):
+            shutil.chown(dirpath, user=uid, group=gid)
+            for name in dirnames + filenames:
+                shutil.chown(Path(dirpath) / name, user=uid, group=gid)
+    except (LookupError, KeyError, OSError, PermissionError):
+        pass
 
 
 def _user_ids(deploy_root: Path, user: str) -> tuple[int | None, int | None]:

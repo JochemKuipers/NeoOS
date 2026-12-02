@@ -1,7 +1,10 @@
 [Unit]
 Description=NeoOS free DRM from Armada/NeoOS splash
 DefaultDependencies=no
-After=systemd-user-sessions.service
+# After neoos user manager so session-boot can start in the same window.
+# Splash must die before gamescope; keep it until the shell user is up to
+# avoid a long black gap when session-boot races.
+After=systemd-user-sessions.service user@1000.service
 Before=graphical.target
 
 [Service]

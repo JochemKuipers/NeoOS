@@ -488,6 +488,46 @@ def format_sd_apply(_args: object = None) -> dict:
     return format_sd_for_games(var_lib=NEOOS_VAR)
 
 
+def format_sd_queue(_args: object = None) -> dict:
+    """After SD→internal install, queue SD wipe for the next internal boot.
+
+    Mounts the just-installed NeoOS root briefly and writes ``pending-sd-format``.
+    """
+    import tempfile
+
+    lib = Path("/usr/lib/neoos")
+    if str(lib) not in sys.path:
+        sys.path.insert(0, str(lib))
+    import neoos_installer_apply as apply
+    from neoos_installer_sd_format import write_pending
+
+    device = apply.discover_device(None)
+    table = apply.read_table(device)
+    _userdata, tail = table.layout()
+    if not tail:
+        raise RuntimeError("no NeoOS partitions on internal — install first")
+    root_part = next(
+        (p for p in tail if (p.name or "") in {"root", "neoos_root"}),
+        None,
+    ) or max(tail, key=lambda p: p.end - p.start)
+    node = apply.part_node(device, root_part.number)
+    mnt = Path(tempfile.mkdtemp(prefix="neoos-fmtq-"))
+    try:
+        r = _run(["mount", "-o", "rw", node, str(mnt)], check=False)
+        if r.returncode != 0:
+            raise RuntimeError(
+                (r.stderr or r.stdout or f"mount {node} failed").strip()[-500:]
+            )
+        path = write_pending(mnt)
+        return {"ok": True, "path": str(path), "partition": node}
+    finally:
+        _run(["umount", str(mnt)], check=False)
+        try:
+            mnt.rmdir()
+        except OSError:
+            pass
+
+
 def complete_firstboot(_args: object = None) -> dict:
     st = _fb_state()
     if not st.get("password_set"):
@@ -574,6 +614,26 @@ def reboot(_args: object = None) -> dict:
     return {"ok": r.returncode == 0, "stderr": r.stderr.strip()}
 
 
+def reboot_bootloader(_args: object = None) -> dict:
+    """Reboot into OpenABL / ABL menu (Qualcomm reboot reason ``bootloader``).
+
+    Falls back to a normal reboot if the argument is rejected — user can still
+    hold Vol− at power-on to open the menu.
+    """
+    r = _run(["systemctl", "reboot", "--reboot-argument=bootloader"])
+    if r.returncode == 0:
+        return {"ok": True, "mode": "bootloader"}
+    # Some images only accept the short form via reboot(2) argv.
+    r2 = _run(["systemctl", "reboot", "bootloader"], check=False)
+    if r2.returncode == 0:
+        return {"ok": True, "mode": "bootloader"}
+    return {
+        "ok": False,
+        "stderr": (r.stderr or r2.stderr or "reboot bootloader failed").strip(),
+        "hint": "Hold Volume Down at power-on for the OpenABL menu",
+    }
+
+
 def power_off(_args: object = None) -> dict:
     r = _run(["systemctl", "poweroff"])
     return {"ok": r.returncode == 0, "stderr": r.stderr.strip()}
@@ -602,11 +662,13 @@ METHODS = {
     "InternalInstallApply": internal_install_apply,
     "FormatSdDetect": format_sd_detect,
     "FormatSdApply": format_sd_apply,
+    "FormatSdQueue": format_sd_queue,
     "SetRemote": set_remote,
     "SwitchSession": switch_session,
     "SetDefaultSession": set_default_session,
     "GetDefaultSession": lambda _=None: _default_session(),
     "Reboot": reboot,
+    "RebootBootloader": reboot_bootloader,
     "PowerOff": power_off,
     "Suspend": suspend,
 }

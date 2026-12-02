@@ -142,9 +142,14 @@ ensure_detached() {
 request_switch() {
   local target=$1
 
-  mkdir -p "$CONF_DIR" "$RUNTIME_DIR"
-  printf '%s\n' "$target" >"$PENDING_FILE"
+  # Runtime pending is enough to start Game Mode. Config-dir write can fail when
+  # carry/install left ~/.config/neoos root-owned — never block boot on that
+  # (long black screen after splash is killed for DRM).
+  mkdir -p "$RUNTIME_DIR"
   printf '%s\n' "$target" >"$RUNTIME_DIR/pending-session"
+  if mkdir -p "$CONF_DIR" 2>/dev/null && [[ -w "$CONF_DIR" ]]; then
+    printf '%s\n' "$target" >"$PENDING_FILE" || true
+  fi
 
   # Unit tests / offline hosts: record intent only.
   if [[ "${NEOOS_SESSION_DRY_RUN:-0}" == 1 ]]; then
@@ -186,6 +191,12 @@ request_switch() {
 
 # Called once at user default.target (neoos-session-boot.service).
 boot_default() {
+  # Belt-and-suspenders with ConditionUser=neoos on the unit: root SSH user@.
+  # must never own Game Mode (HOME=/root → OOBE / config chaos).
+  if [[ "$(id -un)" != "neoos" ]]; then
+    echo "neoos-session-select: boot skipped for user $(id -un) (seat is neoos)" >&2
+    return 0
+  fi
   local target
   target=$(current_default)
   case "$target" in
